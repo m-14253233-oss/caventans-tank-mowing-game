@@ -1,173 +1,90 @@
-# game-3d-multiplayer starter (three.js + relay and referee WebSocket server)
+# 霓虹战车：猎杀时刻（NEON GARAGE: HUNT TIME）
 
-A complete, small online 3D game: **Ring Out**. Two to four players roll balls on a round arena and
-try to push each other off the edge. The last ball on the arena takes the point. First to 3 points
-wins, and a rematch starts 5 seconds later. Visitors after the fourth watch. It exists to be
-*changed*: the engine and network layers are fixed scaffolding, and the game layer and the referee
-rules are the parts you rewrite.
+一款中文 3D 浏览器战车狩猎游戏。驾驶霓虹战车在未来科技车库出发，冲进赛博街区、沙漠废土、
+冰雪基地与熔岩核心，用车载武器清扫一波又一波怪物，赚取金币解锁更强的战车，或与好友开房
+联机共同猎杀。
 
-Each browser owns its own ball. It applies input, moves the ball, resolves its side of every
-contact and draws the scene at once, then publishes the result as a `pose`. The server
-`server/authoritative_server.mjs` does no physics. It relays poses and contacts, and it alone
-decides the outcome from those reports: rounds, ring-outs, points, the match winner and the rules.
+技术栈：Three.js 0.186 + TypeScript + Vite 前端，Node 22 WebSocket 权威服务器（`server/`）。
+
+## 玩法一览
+
+| 系统 | 说明 |
+| --- | --- |
+| 战斗 | 8 种战车，各有独特武器（双联机炮、电弧、等离子、榴弹、轨道炮、虚空脉冲等）与主动技能；速度、攻击力、护甲三项升级 |
+| 怪物 | 爬虫、喷吐者、重装兽、无人机四种普通怪，最终波出现 Boss；击杀掉金币，连杀有倍率加成 |
+| 关卡 | 霓虹都市、沙漠废土、冰雪基地、熔岩核心，波次与难度递增，通关有金币奖励 |
+| 经济 | 金币用于解锁战车与升级；任务、每日签到式奖励、金币礼包、广告激励、订阅返利形成闭环 |
+| 车库 | 3D 展厅可旋转查看战车，改装车漆、底盘灯、轮毂、车顶、尾翼与贴花 |
+| 联机 | 创建房间生成 6 位房间号，好友输入号码加入；2–4 人共享怪物，显示全队生命值与击杀排行榜 |
+| 存档 | 金币、已购战车、升级、会员有效期、改装方案、任务进度存于 localStorage |
+| 商业 | 金币礼包、月度订阅（VIP 战车 + 金币加成）、专属品牌广告“NEON RUSH”激励视频 |
+| 音效 | 背景音乐、机炮、激光、命中、爆炸、金币、升级、引擎、Boss、界面与冲刺共 12 段音频 |
+
+## 操作
+
+电脑：`WASD` 或方向键驾驶，鼠标瞄准，鼠标左键或空格开火，`Shift` 冲刺，`E` 释放战车技能，
+`F`/`J` 快速闪避，`Esc`/`P` 暂停。手机：左下角摇杆控制油门与转向，右下角按钮分别开火、
+冲刺、释放技能，界面会自动切换为触控布局。
+
+## 本地开发
 
 ```bash
 pnpm install
-pnpm --dir server install   # once: the server has its own lockfile
-pnpm dev:server             # relay and referee on ws://127.0.0.1:8787/ws (PORT overrides 8787)
-pnpm dev                    # client; set GAME_MULTIPLAYER_SIGNALING_URL first (see below)
-pnpm build                  # typecheck + production build + JS/font budgets
-pnpm test                   # client unit tests (protocol, own ball, remote balls, save, i18n, tuning)
-pnpm test:server            # server protocol tests on an isolated port
-pnpm smoke                  # after build: headless players in one room; p1 pushes p2 out, then p3 joins
+pnpm dev                # http://127.0.0.1:3000
+pnpm test               # 客户端单元测试（协议、存档、经济）
+pnpm build              # 类型检查 + 生产构建 + 体积预算
 ```
 
-## Run players locally
+联机需要在 `.env.local` 中写入服务器地址（不要提交）：
 
-1. Start the server with the Vite page origin allowed (default port 3000):
-   `ALLOWED_ORIGINS=http://127.0.0.1:3000,http://localhost:3000 pnpm dev:server`. It prints one JSON
-   line with the bound port. Without that variable the server accepts only same-origin pages, so
-   it rejects the Vite page and the client keeps reconnecting.
-2. Put `GAME_MULTIPLAYER_SIGNALING_URL=ws://127.0.0.1:8787/ws` in `.env.local` (not committed), then
-   start or restart `pnpm dev`. The Vite dev server serves that endpoint as
-   `/multiplayer/bootstrap.json`. Builds never include it.
-3. Open the game, press **Play Online**, then **Copy invite link**. Open the link in a second window
-   or browser, side by side: a hidden tab stops sending its ball, and the server puts a seat that is
-   silent for 3 s out of the round. The first four visitors are P1 to P4, later visitors watch. A round starts when two
-   players are connected; a player who joins during a round plays from the next round.
+```bash
+GAME_MULTIPLAYER_SIGNALING_URL=ws://127.0.0.1:8787/ws
+```
 
-Without a configured endpoint the title screen still works and **Play Online** reports that online
-play is not configured. A Manus cloud Preview cannot reach a loopback server: test cloud sessions
-against a deployed `wss://` server whose `ALLOWED_ORIGINS` includes the Preview origin.
+然后另开一个终端启动房间服务：
 
-## Deploy
+```bash
+cd server && pnpm install
+PORT=8787 ALLOWED_ORIGINS=http://127.0.0.1:3000,http://localhost:3000 node authoritative_server.mjs
+```
 
-Deploy only `server/` (source, `package.json`, `pnpm-lock.yaml`) as a separate Node 22+ service behind
-a public `wss://<host>/ws` endpoint. `server/README.md` owns its environment and limits; the Game
-Skill's shared multiplayer guide (`game-multiplayer.md`) owns hosting and acceptance. Then:
+开发服务器会把该地址作为 `/multiplayer/bootstrap.json` 提供给前端；生产构建使用
+`public/multiplayer/bootstrap.json` 中的 `signalingUrl`，未配置时联机入口会提示“暂不可用”，
+单机玩法不受影响。房间服务细节见 [server/README.md](server/README.md)。
 
-1. Write the endpoint into `public/multiplayer/bootstrap.json` as `signalingUrl`. Published clients
-   accept only `wss://` URLs with the path `/ws`.
-2. If the client is published on a different origin than the server, add that exact origin to the
-   server's `ALLOWED_ORIGINS`.
-3. Build and publish the client, then test with two browsers on the published URL.
+## 目录
 
-`build` in `bootstrap.json` and `BUILD` in `src/net/protocol.ts` must equal the server's `MARKER`
-(`ring-out-v2`). Change all three together when the protocol changes, and deploy the matching
-server and client together.
+```
+src/
+  main.ts            启动、场景切换、联机接线、存档与结算
+  ui/ui.ts           全部中文界面、HUD、弹窗与动作
+  ui/touch.ts        手机摇杆与按钮
+  game/battle.ts     单机与联机战斗循环、怪物 AI、武器、波次
+  game/cars.ts       8 辆战车的程序化 3D 模型与武器/技能数据
+  game/levels.ts     四个关卡的场景、光照、雾效与波次
+  game/monsters.ts   怪物模型与行为参数
+  game/garage.ts     3D 车库展厅
+  game/economy.ts    金币、VIP、礼包、广告与任务奖励规则
+  engine/            渲染器、输入、主循环、存档、音频
+  net/               WebSocket 会话、协议编解码、连接管理
+server/              权威房间服务器与协议测试
+scripts/smoke.mjs    Playwright 端到端冒烟测试（单机 + 双人联机）
+tests/               vitest 单元测试
+```
 
-## Layout
+## 冒烟测试
 
-| Path | Role | Change it? |
-| --- | --- | --- |
-| `server/authoritative_server.mjs` | Rooms, seats, pose and hit relay, referee, rules | Yes: outcome rules live here |
-| `src/net/protocol.ts` | `ring-out-v2` message types and strict decoding | When the protocol changes |
-| `src/net/connection.ts` | Bootstrap fetch, socket lifecycle, retry | Rarely |
-| `src/net/session.ts` | Room code, `?room=` invite link, per-tab resume token | Rarely |
-| `src/game/localBall.ts` | `OwnBall`: input, movement and contacts of the own ball | Yes: movement lives here |
-| `src/game/balls.ts` | `RemoteTrack` (other balls in present time), ball meshes, rolling, fall | Yes |
-| `src/game/game.ts` | Own-ball steps, contacts, server events → effects, sound and HUD | Yes |
-| `src/game/arena.ts`, `fx.ts` | Arena, particles | Yes |
-| `src/game/camera.ts` | Camera behind each seat, screen → arena input mapping, shake | Yes |
-| `src/game/config.ts`, `tuning.ts` | Presentation and smoothing values, cosmetic Tweak controls | Yes |
-| `src/main.ts` | Boot, connection wiring, 30 Hz pose sending, hits, 1 Hz ping | When adding messages |
-| `src/engine/*` | Loop, renderer, input, audio, save, i18n, assets | Rarely |
-| `src/ui/`, `src/styles/main.css` | HTML/CSS title, HUD, in-match menu, settings, touch stick | Yes |
-| `src/i18n/*.json` | All player-facing text (both files, same keys) | Yes |
-| `public/multiplayer/bootstrap.json` | Public server endpoint for published builds | On deploy |
+`pnpm build && pnpm preview` 或 `pnpm dev` 后，确保房间服务已启动，运行：
 
-## Protocol `ring-out-v2`
+```bash
+node scripts/smoke.mjs
+```
 
-| Message | Direction | Fields |
-| --- | --- | --- |
-| `welcome` | server → client | `marker`, `room`, `role` (`p1` to `p4`, or `spectator`), private `resume_token`, `rules`, `spawn` |
-| `room` | server → client, when something changes | `seq`, `round`, `phase`, `phase_ends_in_ms`, `seats.p1`…`p4` (`connected`, `playing`, `out`, `score`), `winner`, `event` (`seq`, `kind`, `seat`) |
-| `pose` | client → server at 30 Hz during `live`, and at once after a contact or the edge | `seq` (increasing), `round`, `x`, `z`, `vx`, `vz`, `lat` (own one-way latency, ms) |
-| `pose` | server → other clients, at once | the same fields plus `seat` |
-| `hit` | client → server → the hit ball's owner | `to` (sent) or `seat` (received), `round`, `jx`, `jz` (impulse for that ball) |
-| `ping` / `pong` | client ↔ server, 1 Hz | `t`; the client measures its latency from the round trip |
-| `error` | server → client | `marker`, `room`, `code: "invalid_message"` |
+脚本会依次截图首页、车库、关卡选择、战斗 HUD、商店与联机大厅，检查金币 HUD、开火击杀、
+暂停与恢复，并以两个页面跑完一次“创建房间 → 加入 → 开局 → 击杀”的联机流程。
 
-Phases: `waiting` (fewer than two players) → `countdown` (3 s) → `live` → `point` (1.5 s) after the
-round, or `ended` (5 s) after a win, then a fresh match. Event kinds: `round`, `ringout` (a ball left
-the arena), `point` (the last ball standing scores; empty `seat` means nobody), `match`. Coordinates
-are metres on the arena plane: centre (0, 0), radius 10, ball radius 0.8. Spawns: P1 at z = +4, P2 at
-z = −4, P3 at x = +4, P4 at x = −4. Close code `4001` means another tab resumed the same seat. Close
-code `1013` means the room already has eight spectators. The client stops retrying after either code.
+## 资产
 
-## How movement stays smooth
-
-- **Own ball, no wait.** `OwnBall` runs at 60 Hz in the fixed-step loop. Input moves it at once; no
-  server round trip sits between a key press and the ball.
-- **Other balls in present time.** `RemoteTrack` projects the last relayed pose forward by its age
-  (sender latency + own latency + time since receipt, at most `net.maxLead`). A new pose moves the
-  estimate at once, and the drawn ball fades the jump out over `net.smoothTime`. The jump is measured
-  between the old and new estimate at the same instant, so normal movement is never treated as error.
-  A jump longer than `net.snapDistance` (one ball diameter) is applied at once instead of faded, so a
-  large error does not slide the ball across the arena.
-  Balls are drawn where they are now, not 100 ms in the past. Only a round's spawn moves them without a fade.
-- **One contact, applied once.** The client that detects a contact first applies its own half of
-  the impulse and sends the other half as a `hit` to the owner of the other ball. That owner applies
-  it. If both owners detect the same contact, each applies only its own half and ignores the other's
-  `hit`. The window per pair is at least `HIT_WINDOW` (0.25 s) and grows to the measured
-  client-to-client round trip.
-- **Optimistic fall, server verdict.** A ball that crosses the edge holds that pose and starts
-  falling at once on its owner's screen and, from its pose, on every other screen. The server's `ringout`, `point` and
-  `match` events are the only source of score and winner.
-
-## Trust model
-
-The referee trusts each client's report of its own ball within bounds: position at most arena
-radius + 4, speed and hit impulse at most 2 × max speed, increasing `seq`, the current `round`, and
-at most 90 messages per second. It relays a `hit` only between balls whose last poses are within
-reach, at most once per pair every 150 ms. A modified client can still move its ball anywhere within
-14 m of the centre from one pose to the next, refuse to fall, or push a nearby ball harder than the
-rules allow. If it stops sending poses, the server puts it out after 3 s. This is acceptable for a
-casual game. For competitive play, move movement and contacts
-to the server and accept the input round trip.
-
-## Rules for changes
-
-- **Outcome rules go in the server.** Round, point and win rules live in `checkRoundEnd()` and
-  `pose()` in `server/authoritative_server.mjs`. Never score or end a round on the client.
-- **Movement rules go in `welcome.rules`.** Acceleration, damping, speed cap, ball and arena radius
-  and restitution are defined once in the server and sent in `welcome.rules`. Every client runs the
-  same `integrate()` and `touch()` in `src/game/localBall.ts` with those numbers. Add a new rule to
-  both the server constants and `validRules()` in `src/net/protocol.ts`.
-- **New actions** (for example a dash): apply them to `OwnBall` and set `urgent` in `game.ts`, so
-  the next `pose` goes out at once. If an action affects another ball, send it like `hit`, and add a strict
-  validator and a relay to the server.
-- **Every visible string is an i18n key** in both `en.json` and `zh-CN.json` (a test enforces
-  matching keys and placeholders). English and Chinese use the bundled Manus CC0 fonts.
-- **UI is HTML/CSS**, not canvas. Menus stay keyboard/gamepad navigable (`data-nav`). Opening the
-  menu never pauses the match, because the other players keep playing.
-- Keep `pnpm build` within the JS/font budgets, and keep `pnpm test`, `pnpm test:server` and
-  `pnpm smoke` green.
-
-## Controls
-
-Keyboard: WASD or arrow keys roll, Esc opens the menu. Gamepad: left stick rolls, Start opens the
-menu. Touch: drag anywhere on the screen. "Up" always rolls toward the arena centre, because each
-player's camera sits behind their own spawn.
-
-## Credits
-
-Fonts: ManusCC0 (regular, medium, bold) and ManusCC0 Sans CJK SC — CC0 1.0. See
-`public/fonts/ManusCC0-LICENSE.txt`. Libraries: three.js (MIT), ws (MIT).
-
-## Preview Tweak
-
-`src/game/tuning.ts` is this game's parameter manager. The server owns every movement and outcome
-rule and sends it in `welcome.rules`, so the catalog exposes only `LIVE` `COSMETIC` camera controls.
-Do not add gameplay controls to the client: a value on one client would make its ball follow
-different rules from the others. Register through
-`scripts/manus-tuning/adapter.js` only under `import.meta.env.DEV`, and keep the Vite plugin and
-`scripts/__manus__/` helpers intact; production builds exclude the browser adapter.
-
-Apply changes preview state only. Do not mutate the source defaults or persist Apply to
-localStorage. Save with Manus checks the snapshot against the current catalog and edits
-`DEFAULT_CONFIG`, then uses the normal Three.js Web build/checkpoint workflow.
-
-The preview plugin reads the ignored `.manus-webdev/preview-identity.json` v1 projection written by
-the Runtime when initializing, attaching or restoring this project. Missing identity disables the
-bridge.
+Boss 3D 模型、概念参考图与 12 段音频通过 Manus 资产流程登记在 `assets.lock.json` 中，字节
+存于 Manus 存储，`pnpm dev`/`pnpm build` 前由 `scripts/manus-game-assets/restore.mjs` 恢复。
+其余战车、怪物、场景与车库均为程序化 Three.js 几何体。

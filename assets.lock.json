@@ -1,6 +1,140 @@
 {
   "version": 2,
-  "groups": {},
+  "groups": {
+    "ambience": {
+      "name": "氛围音乐",
+      "order": 40
+    },
+    "boss": {
+      "name": "Boss 与首领战",
+      "order": 10
+    },
+    "brand": {
+      "name": "分享与品牌",
+      "order": 50
+    },
+    "combat-sfx": {
+      "name": "战斗音效",
+      "order": 20
+    },
+    "ui-feedback": {
+      "name": "界面与奖励音效",
+      "order": 30
+    }
+  },
   "bundles": {},
-  "assets": {}
+  "assets": {
+    "assets/audio/bgm.mp3": {
+      "path": "/manus-storage/public/game/sha256/8b5dc26efb9d9c2b40e8fa667a150d617f42bf5c9d5da916b8893f4914a0a3f4.mp3",
+      "sha256": "sha256:8b5dc26efb9d9c2b40e8fa667a150d617f42bf5c9d5da916b8893f4914a0a3f4",
+      "size": 1201048,
+      "assetType": "audio",
+      "groupId": "ambience"
+    },
+    "assets/audio/boss.mp3": {
+      "path": "/manus-storage/public/game/sha256/54a7abdcaae1f6df2661d31a1ae0131ab8eb392c537a5ca1563906c9c9db7d11.mp3",
+      "sha256": "sha256:54a7abdcaae1f6df2661d31a1ae0131ab8eb392c537a5ca1563906c9c9db7d11",
+      "size": 40585,
+      "assetType": "audio",
+      "groupId": "combat-sfx"
+    },
+    "assets/audio/coin.mp3": {
+      "path": "/manus-storage/public/game/sha256/fbc0a9bcbfbad9cd27555d5be319a8d2b6f8c2e218101bc679608b88a948b182.mp3",
+      "sha256": "sha256:fbc0a9bcbfbad9cd27555d5be319a8d2b6f8c2e218101bc679608b88a948b182",
+      "size": 12163,
+      "assetType": "audio",
+      "groupId": "ui-feedback"
+    },
+    "assets/audio/dash.mp3": {
+      "path": "/manus-storage/public/game/sha256/b0ec356c369db567ebe66129cbdfd41079c701e4c6b7eb22699e5b06d323e451.mp3",
+      "sha256": "sha256:b0ec356c369db567ebe66129cbdfd41079c701e4c6b7eb22699e5b06d323e451",
+      "size": 15089,
+      "assetType": "audio",
+      "groupId": "combat-sfx"
+    },
+    "assets/audio/engine.mp3": {
+      "path": "/manus-storage/public/game/sha256/c16f7bf25034166f1fa5c55b7bd4b46844888aeb8f435d0760e3acaddcadd384.mp3",
+      "sha256": "sha256:c16f7bf25034166f1fa5c55b7bd4b46844888aeb8f435d0760e3acaddcadd384",
+      "size": 65244,
+      "assetType": "audio",
+      "groupId": "ambience"
+    },
+    "assets/audio/explode.mp3": {
+      "path": "/manus-storage/public/game/sha256/14c466ec34c212b253a4317fed41df3e0da528a6ac7702e2debbe860fac377fe.mp3",
+      "sha256": "sha256:14c466ec34c212b253a4317fed41df3e0da528a6ac7702e2debbe860fac377fe",
+      "size": 26792,
+      "assetType": "audio",
+      "groupId": "combat-sfx"
+    },
+    "assets/audio/hit.mp3": {
+      "path": "/manus-storage/public/game/sha256/d21b4527d42ad7d777f5517fabc85f84af2ba24785a6b0fa6296be055d7ba42d.mp3",
+      "sha256": "sha256:d21b4527d42ad7d777f5517fabc85f84af2ba24785a6b0fa6296be055d7ba42d",
+      "size": 10492,
+      "assetType": "audio",
+      "groupId": "combat-sfx"
+    },
+    "assets/audio/hurt.mp3": {
+      "path": "/manus-storage/public/game/sha256/a328772cbd5a2828177530dcaa1000309856aa4857ff46b53f3f694b6cedfae8.mp3",
+      "sha256": "sha256:a328772cbd5a2828177530dcaa1000309856aa4857ff46b53f3f694b6cedfae8",
+      "size": 13835,
+      "assetType": "audio",
+      "groupId": "combat-sfx"
+    },
+    "assets/audio/levelup.mp3": {
+      "path": "/manus-storage/public/game/sha256/f37a80570a35f12302ff72112bbfea7f0af116dc2cb7f0ffdb5ced6fe2889a84.mp3",
+      "sha256": "sha256:f37a80570a35f12302ff72112bbfea7f0af116dc2cb7f0ffdb5ced6fe2889a84",
+      "size": 26792,
+      "assetType": "audio",
+      "groupId": "ui-feedback"
+    },
+    "assets/audio/shoot-cannon.mp3": {
+      "path": "/manus-storage/public/game/sha256/97d97b2df6a4909b3adaf7cc8d6dd1152e25a6cb4e477902c18ddb0614c2151b.mp3",
+      "sha256": "sha256:97d97b2df6a4909b3adaf7cc8d6dd1152e25a6cb4e477902c18ddb0614c2151b",
+      "size": 20105,
+      "assetType": "audio",
+      "groupId": "combat-sfx"
+    },
+    "assets/audio/shoot-laser.mp3": {
+      "path": "/manus-storage/public/game/sha256/4170b4e7407637ac533eec9dfa43045ce0939ed5ea2fe077c85a89d6e95b7672.mp3",
+      "sha256": "sha256:4170b4e7407637ac533eec9dfa43045ce0939ed5ea2fe077c85a89d6e95b7672",
+      "size": 17179,
+      "assetType": "audio",
+      "groupId": "combat-sfx"
+    },
+    "assets/audio/ui.mp3": {
+      "path": "/manus-storage/public/game/sha256/1bc1474ee15f6f5a100216ccccff57f9fbdf4255b39f07cfefbe420ad7beea97.mp3",
+      "sha256": "sha256:1bc1474ee15f6f5a100216ccccff57f9fbdf4255b39f07cfefbe420ad7beea97",
+      "size": 8820,
+      "assetType": "audio",
+      "groupId": "ui-feedback"
+    },
+    "assets/models/boss-mech.glb": {
+      "path": "/manus-storage/public/game/sha256/ebc458d04be388914baa3a1d63bbc067bf41e0cbf4897c57d602ab5f7ac78c98.glb",
+      "sha256": "sha256:ebc458d04be388914baa3a1d63bbc067bf41e0cbf4897c57d602ab5f7ac78c98",
+      "size": 5120116,
+      "assetType": "model",
+      "groupId": "boss"
+    },
+    "assets/reference/boss-mech.png": {
+      "path": "/manus-storage/public/game/sha256/223a5e0e8ca3b1d06957c6db01b1d66ace6c6234f9071bb43c9da87fe39aa2ae.png",
+      "sha256": "sha256:223a5e0e8ca3b1d06957c6db01b1d66ace6c6234f9071bb43c9da87fe39aa2ae",
+      "size": 5319599,
+      "assetType": "image",
+      "groupId": "boss"
+    },
+    "assets/share/favicon.png": {
+      "path": "/manus-storage/public/game/sha256/b873abf6157d72f0398c68aa6744e7d68a3b230dc4279ee84d21b3854ef03728.png",
+      "sha256": "sha256:b873abf6157d72f0398c68aa6744e7d68a3b230dc4279ee84d21b3854ef03728",
+      "size": 27226,
+      "assetType": "image",
+      "groupId": "brand"
+    },
+    "assets/share/og.png": {
+      "path": "/manus-storage/public/game/sha256/00e3d3afa025f40e52c47005e4cf4e13142cba191da8c8b1af4faade1b711eac.png",
+      "sha256": "sha256:00e3d3afa025f40e52c47005e4cf4e13142cba191da8c8b1af4faade1b711eac",
+      "size": 1411315,
+      "assetType": "image",
+      "groupId": "brand"
+    }
+  }
 }

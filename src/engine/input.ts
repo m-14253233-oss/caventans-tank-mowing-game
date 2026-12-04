@@ -30,6 +30,8 @@ export class Input {
   /** Multiplies look deltas; settings screen writes it. */
   sensitivity = 1
   invertY = false
+  /** 屏幕指针位置（CSS 像素），用于把鼠标位置投射到地面作为瞄准点。 */
+  readonly pointer = { x: 0, y: 0, active: false }
 
   private keys = new Set<string>()
   private held_ = new Set<Action>()
@@ -57,9 +59,14 @@ export class Input {
     })
     on(window, 'keyup', e => this.keys.delete(e.code))
     on(window, 'blur', () => this.keys.clear())
+    on(window, 'pointermove', e => {
+      this.pointer.x = e.clientX
+      this.pointer.y = e.clientY
+      this.pointer.active = true
+    })
     on(window, 'mousedown', e => {
-      // Left click dashes while the mouse is captured for camera look.
-      if (document.pointerLockElement === canvas && e.button === 0) this.pressed_.add('dash')
+      // 左键开火：只响应画布上的点击，避免菜单按钮误触发。
+      if (e.button === 0 && (e.target as HTMLElement)?.id === 'game') this.pressed_.add('jump')
     })
     on(window, 'mousemove', e => {
       if (document.pointerLockElement !== canvas) return

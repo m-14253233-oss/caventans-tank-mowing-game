@@ -1,218 +1,142 @@
-// End-to-end smoke test: dist/ must already exist (`pnpm build`) and server dependencies must be
-// installed (`pnpm --dir server install`). Starts the authoritative server on a free port, serves a
-// copy of dist/ with a loopback bootstrap, joins one room from two headless browsers, makes p1 push
-// p2 out of the arena, checks the menus and Chinese title, fails on any console error, and writes
-// screenshots to ./shots/. SMOKE_LATENCY_MS=100 adds a TCP delay in both directions.
-import { spawn } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { createServer, connect } from 'node:net'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { createInterface } from 'node:readline'
+// End-to-end smoke test for the running dev stack.
+//   1. terminal A: cd server && pnpm install && PORT=8787 ALLOWED_ORIGINS=http://127.0.0.1:3000 node authoritative_server.mjs
+//   2. terminal B: GAME_MULTIPLAYER_SIGNALING_URL=ws://127.0.0.1:8787/ws PORT=3000 HOST=0.0.0.0 pnpm dev
+//   3. pnpm smoke
+// Checks the Chinese menus, the garage, a solo battle and a two-client online room. Fails on any
+// console error and writes screenshots to ./shots/.
+import { mkdirSync } from 'node:fs'
 import { chromium } from 'playwright'
 
+const BASE = process.env.SMOKE_URL ?? 'http://127.0.0.1:3000'
 const out = process.env.SHOTS_DIR ?? 'shots'
-const latency = Number(process.env.SMOKE_LATENCY_MS ?? 0)
 mkdirSync(out, { recursive: true })
-if (!existsSync('dist/index.html')) throw new Error('smoke: run `pnpm build` first')
-if (!existsSync('server/node_modules/ws')) throw new Error('smoke: run `pnpm --dir server install` first')
 
-const site = mkdtempSync(join(tmpdir(), 'ring-out-smoke-'))
-cpSync('dist', site, { recursive: true })
-const server = spawn(process.execPath, ['server/authoritative_server.mjs'], {
-  env: { ...process.env, HOST: '127.0.0.1', PORT: '0', STATIC_ROOT: site, ALLOWED_ORIGINS: '' },
-  stdio: ['ignore', 'pipe', 'inherit'],
-})
-let proxy
-let browser
-const guard = setTimeout(() => fail('timed out'), 120_000)
+const browser = await chromium.launch({ args: ['--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] })
+const errors = []
+let failed = false
 
-function cleanup() {
-  clearTimeout(guard)
-  try { server.kill('SIGTERM') } catch {}
-  proxy?.close()
-  rmSync(site, { recursive: true, force: true })
-}
-async function fail(msg) {
-  console.error(`smoke: FAIL — ${msg}`)
-  await browser?.close().catch(() => {})
-  cleanup()
-  process.exit(1)
+async function fail(message) {
+  console.error(`smoke: FAIL — ${message}`)
+  failed = true
 }
 
-/** The server prints one JSON line with its bound port before anything else. */
-function serverPort() {
-  return new Promise((resolve, reject) => {
-    const lines = createInterface({ input: server.stdout })
-    lines.once('line', line => {
-      try { resolve(JSON.parse(line).port) } catch (err) { reject(err) }
-    })
-    server.once('exit', code => reject(new Error(`server exited (${code})`)))
+const waitScreen = (page, screen, timeout = 30_000) =>
+  page.waitForFunction(name => document.querySelector('#ui')?.dataset.active === name, screen, { timeout, polling: 250 })
+const waitFor = (page, fn, arg, timeout = 30_000) =>
+  page.waitForFunction(fn, arg, { timeout, polling: 250 })
+
+function watch(page, label) {
+  page.on('console', message => {
+    if (message.type() === 'error') errors.push(`[${label}] ${message.text()}`)
   })
-}
-
-/** Forwards HTTP and WebSocket traffic, delaying every chunk by `ms` in both directions. */
-function delayProxy(target, ms) {
-  return new Promise(resolve => {
-    proxy = createServer(client => {
-      const upstream = connect(target, '127.0.0.1')
-      const pipe = (from, to) => from.on('data', chunk => setTimeout(() => to.writable && to.write(chunk), ms))
-      pipe(client, upstream)
-      pipe(upstream, client)
-      const close = () => { client.destroy(); upstream.destroy() }
-      client.on('close', close).on('error', close)
-      upstream.on('close', close).on('error', close)
-    })
-    proxy.listen(0, '127.0.0.1', () => resolve(proxy.address().port))
-  })
-}
-
-async function openGame(context, url, errors) {
-  const page = await context.newPage()
-  page.on('console', m => m.type() === 'error' && errors.push(m.text()))
-  page.on('pageerror', e => errors.push(String(e)))
-  page.on('response', r => r.status() >= 400 && errors.push(`HTTP ${r.status()} ${r.url()}`))
-  await page.goto(url)
-  await page.waitForSelector('[data-screen="title"].is-active', { timeout: 30_000 })
-  await page.evaluate(async () => {
-    await document.fonts.ready
-    const expected = document.documentElement.lang === 'zh-CN' ? 'ManusCC0 Sans CJK SC' : 'ManusCC0'
-    for (const selector of ['.logo-text', '.tagline']) {
-      const family = getComputedStyle(document.querySelector(selector)).fontFamily
-      if (!family.startsWith(`"${expected}"`) && !family.startsWith(expected + ',')) {
-        throw new Error(`Unexpected game font: ${family}`)
-      }
-    }
-  })
-  await page.waitForTimeout(400)
-  return page
-}
-
-const match = page => page.evaluate(() => {
-  const { game } = window.__game
-  const s = game.state
-  const seats = s?.seats ?? {}
-  return {
-    role: game.role, phase: s?.phase ?? '', round: s?.round ?? 0,
-    score: s ? Object.fromEntries(Object.entries(seats).map(([seat, value]) => [seat, value.score])) : null,
-    playing: Object.keys(seats).filter(seat => seats[seat].playing),
-  }
-})
-
-async function waitFor(page, predicate, label, timeout = 20_000) {
-  const end = Date.now() + timeout
-  let last
-  while (Date.now() < end) {
-    last = await match(page)
-    if (predicate(last)) return last
-    await page.waitForTimeout(100)
-  }
-  throw new Error(`${label} (last ${JSON.stringify(last)})`)
+  page.on('pageerror', error => errors.push(`[${label}] ${error.message}`))
 }
 
 try {
-  const port = await serverPort()
-  const pagePort = latency > 0 ? await delayProxy(port, latency) : port
-  writeFileSync(join(site, 'multiplayer', 'bootstrap.json'), JSON.stringify({
-    version: 1, build: 'ring-out-v2', signalingUrl: `ws://127.0.0.1:${pagePort}/ws`, iceTransportPolicy: 'all',
-  }))
-  const base = `http://127.0.0.1:${pagePort}/`
-  // Prefer Playwright's bundled Chromium; fall back to an installed Google Chrome.
-  const args = ['--ignore-gpu-blocklist']
-  browser = await chromium.launch({ args }).catch(() => chromium.launch({ args, channel: 'chrome' }))
-  const errors = []
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+  const page = await context.newPage()
+  watch(page, 'solo')
+  await page.goto(BASE, { waitUntil: 'networkidle' })
+  await waitScreen(page, 'title', 20_000)
+  await page.waitForTimeout(1200)
+  await page.screenshot({ path: `${out}/01-title.png` })
 
-  const one = await browser.newContext({ viewport: { width: 1280, height: 720 }, locale: 'en-US' })
-  const two = await browser.newContext({ viewport: { width: 1280, height: 720 }, locale: 'en-US' })
-  const p1 = await openGame(one, `${base}?room=SMOKE1`, errors)
-  await p1.screenshot({ path: `${out}/01-title-en.png` })
-  await p1.click('[data-action="play"]')
-  await waitFor(p1, s => s.role === 'p1' && s.phase === 'waiting', 'first visitor did not get p1')
-  await p1.waitForTimeout(400)
-  await p1.screenshot({ path: `${out}/02-waiting.png` })
+  const coins = await page.locator('.topbar .coin-chip b').innerText()
+  if (!coins.trim()) await fail('coin balance is empty on the title screen')
 
-  const p2 = await openGame(two, `${base}?room=SMOKE1`, errors)
-  await p2.click('[data-action="play"]')
-  await waitFor(p2, s => s.role === 'p2', 'second visitor did not get p2')
-  await waitFor(p1, s => s.phase === 'live', 'round did not start')
-  await p1.screenshot({ path: `${out}/03-live-p1.png` })
+  await page.click('[data-action="go"][data-id="garage"]')
+  await waitScreen(page, 'garage')
+  await page.waitForTimeout(900)
+  const cars = await page.locator('.car-item').count()
+  if (cars < 8) await fail(`expected 8 cars in the garage, got ${cars}`)
+  await page.screenshot({ path: `${out}/02-garage.png` })
 
-  // A third visitor waits on the title screen and joins after the first point.
-  const three = await browser.newContext({ viewport: { width: 1280, height: 720 }, locale: 'en-US' })
-  const p3 = await openGame(three, `${base}?room=SMOKE1`, errors)
+  await page.click('[data-action="upgrade"] >> nth=0')
+  await page.waitForTimeout(300)
 
-  // p1's camera faces p2, so "up" drives straight at it.
-  await p1.keyboard.down('KeyW')
-  const scored = await waitFor(p1, s => s.score?.p1 === 1, 'p1 did not push p2 out', 15_000)
-  await p1.keyboard.up('KeyW')
-  // Join during the point pause: only seats connected when the countdown ends play the next round.
-  await p3.click('[data-action="play"]')
-  await p2.screenshot({ path: `${out}/04-ringout-p2.png` })
-  const seen = await waitFor(p2, s => s.score?.p1 === 1, 'p2 did not see the score')
-  if (scored.score.p2 !== 0 || seen.score.p2 !== 0) throw new Error(`unexpected score ${JSON.stringify(seen.score)}`)
-  await waitFor(p1, s => s.phase === 'countdown' || s.phase === 'live', 'round did not reset')
-  console.log(`smoke: p1 scored 1–0${latency ? ` with ${latency} ms delay each way` : ''}`)
-  await waitFor(p3, s => s.role === 'p3', 'third visitor did not get p3')
-  await waitFor(p1, s => s.phase === 'live' && s.playing.includes('p3'), 'p3 did not play the next round')
-  if (!(await p1.isVisible('.hud-side-p3'))) throw new Error('the HUD does not show P3')
-  await p1.waitForTimeout(400)
-  await p1.screenshot({ path: `${out}/04b-three-players-p1.png` })
-  await three.close()
-  console.log('smoke: a third player joined after a point and played the next round')
+  await page.click('.car-panel [data-action="go"][data-id="levels"]')
+  await waitScreen(page, 'levels')
+  await page.screenshot({ path: `${out}/03-levels.png` })
 
-  await p1.keyboard.press('Escape')
-  await p1.waitForSelector('[data-screen="menu"].is-active')
-  await p1.waitForTimeout(400)
-  await p1.screenshot({ path: `${out}/05-menu.png` })
-  await p1.click('[data-screen="menu"] [data-action="settings"]')
-  await p1.waitForSelector('[data-screen="settings"].is-active')
-  // Pause must not replace Settings (that would empty the Back stack).
-  await p1.keyboard.press('KeyP')
-  await p1.waitForTimeout(200)
-  if (!(await p1.isVisible('[data-screen="settings"].is-active'))) throw new Error('P left the Settings screen')
-  await p1.keyboard.press('Escape')
-  await p1.waitForSelector('[data-screen="menu"].is-active')
-  if ((await match(p1)).role !== 'p1') throw new Error('opening the menu dropped the seat')
-  await p1.keyboard.press('Escape')
-  await p1.waitForSelector('[data-screen="hud"].is-active')
-  await one.close()
-  await two.close()
+  await page.click('.level-card >> nth=0')
+  await waitScreen(page, 'hud')
+  await page.keyboard.down('KeyW')
+  await page.keyboard.down('Space')
+  await page.waitForTimeout(2600)
+  await page.screenshot({ path: `${out}/04-battle.png` })
+  await page.keyboard.up('KeyW')
+  await page.keyboard.up('Space')
+  const hp = await page.locator('[data-slot="hp-text"]').innerText()
+  if (!/\d+\s*\/\s*\d+/.test(hp)) await fail(`HP slot not updating: ${hp}`)
 
-  const zh = await browser.newContext({ viewport: { width: 1280, height: 720 }, locale: 'zh-CN' })
-  const zhPage = await openGame(zh, `${base}?room=SMOKE2`, errors)
-  const lang = await zhPage.evaluate(() => document.documentElement.lang)
-  if (lang !== 'zh-CN') throw new Error(`browser language not detected (lang=${lang})`)
-  await zhPage.screenshot({ path: `${out}/06-title-zh.png` })
-  await zh.close()
+  await page.click('.hud-topright [data-action="pause"]')
+  await page.waitForTimeout(300)
+  await page.click('[data-action="quit"]')
+  await waitScreen(page, 'garage')
+  await page.click('[data-action="go"][data-id="title"]')
+  await page.close()
 
-  const phone = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'en-US' })
-  const phonePage = await openGame(phone, `${base}?room=SMOKE3`, errors)
-  await phonePage.tap('[data-action="play"]')
-  await waitFor(phonePage, s => s.role === 'p1', 'phone did not join')
-  await phonePage.waitForTimeout(600)
-  await phonePage.screenshot({ path: `${out}/07-phone-hud.png` })
-  await phone.close()
+  // ─── 联机 ────────────────────────────────────────────────────────────────
+  console.log('stage: solo done', page.url())
+  const host = await context.newPage()
+  watch(host, 'host')
+  await host.goto(BASE, { waitUntil: 'networkidle' })
+  await host.bringToFront()
+  await waitScreen(host, 'title')
+  await host.click('[data-action="go"][data-id="online"]')
+  await waitScreen(host, 'online')
+  await host.click('[data-action="create-room"]')
+  await waitFor(host, () => Boolean(document.querySelector('.lobby .room-code')), null, 15_000)
+  const room = (await host.locator('.room-code').innerText()).trim()
+  await host.screenshot({ path: `${out}/05-lobby.png` })
 
-  // The committed bootstrap has no endpoint: Play Online must explain that and still offer Leave.
-  const offline = await browser.newContext({ viewport: { width: 1280, height: 720 }, locale: 'en-US' })
-  await offline.route('**/multiplayer/bootstrap.json', route => route.fulfill({
-    contentType: 'application/json', body: JSON.stringify({ version: 1, build: 'ring-out-v2', signalingUrl: '' }),
-  }))
-  const offlinePage = await openGame(offline, `${base}?room=SMOKE4`, errors)
-  await offlinePage.click('[data-action="play"]')
-  await offlinePage.waitForFunction(() => /not configured/.test(document.querySelector('[data-slot="banner"]')?.textContent ?? ''))
-  await offlinePage.waitForTimeout(400)
-  await offlinePage.screenshot({ path: `${out}/08-unconfigured.png` })
-  await offlinePage.click('[data-action="menu"]')
-  await offlinePage.waitForSelector('[data-screen="menu"].is-active')
-  await offlinePage.click('[data-action="leave"]')
-  await offlinePage.waitForSelector('[data-screen="title"].is-active')
-  await offline.close()
+  console.log('stage: host lobby', room, 'solo now', page.url(), 'host', host.url())
+  const guestContext = await browser.newContext({ viewport: { width: 1280, height: 800 } })
+  const guest = await guestContext.newPage()
+  watch(guest, 'guest')
+  await guest.bringToFront()
+  await guest.goto(`${BASE}/?room=${room}`, { waitUntil: 'networkidle' })
+  console.log('stage: guest goto done')
+  await waitScreen(guest, 'title')
+  console.log('stage: guest title')
+  await guest.click('[data-action="go"][data-id="online"]')
+  await waitFor(guest, () => Boolean(document.querySelector('.lobby .room-code')), null, 15_000)
+  await guest.waitForTimeout(800)
+  await host.waitForTimeout(500)
+  const seats = await host.locator('.lobby-seat.is-on').count()
+  if (seats < 2) await fail(`expected 2 connected lobby seats, got ${seats}`)
+  await host.screenshot({ path: `${out}/06-lobby-two.png` })
 
-  if (errors.length) throw new Error(`console errors:\n  ${errors.join('\n  ')}`)
+  await host.click('[data-action="start-online"]')
+  await waitScreen(host, 'hud', 15_000)
+  await waitScreen(guest, 'hud', 15_000)
+  await host.keyboard.down('KeyW')
+  await host.keyboard.down('Space')
+  await guest.keyboard.down('KeyA')
+  await guest.keyboard.down('Space')
+  await host.waitForTimeout(3500)
+  await host.screenshot({ path: `${out}/07-online.png` })
+  await host.keyboard.up('KeyW')
+  await host.keyboard.up('Space')
+  await guest.keyboard.up('KeyA')
+  await guest.keyboard.up('Space')
+  const onlinePanel = await host.locator('.hud-online.is-on').count()
+  if (!onlinePanel) await fail('online HUD panel is not visible')
+  const leaderRows = await host.locator('.leader-row').count()
+  if (leaderRows < 2) await fail(`expected 2 leaderboard rows, got ${leaderRows}`)
+} catch (error) {
+  await fail(error instanceof Error ? error.message : String(error))
+  for (const [index, context] of browser.contexts().entries()) {
+    for (const [pageIndex, open] of context.pages().entries()) {
+      console.error(`smoke: page ${index}-${pageIndex} ${open.url()} screen=${await open.evaluate(() => document.querySelector('#ui')?.dataset.active ?? 'none').catch(() => '?')} box=${JSON.stringify(await open.evaluate(() => { const el = document.querySelector('[data-screen="title"]'); const cs = getComputedStyle(el); const r = el.getBoundingClientRect(); return { display: cs.display, visibility: cs.visibility, opacity: cs.opacity, w: r.width, h: r.height, cls: el.className } }).catch(() => '?'))}`)
+      await open.screenshot({ path: `${out}/fail-${index}-${pageIndex}.png` }).catch(() => {})
+    }
+  }
+} finally {
   await browser.close()
-  cleanup()
-  console.log(`smoke: OK — screenshots in ${out}/`)
-} catch (err) {
-  await fail(err?.message ?? String(err))
 }
+
+for (const error of errors) console.error(`smoke: console ${error}`)
+if (errors.length) failed = true
+console.log(failed ? 'smoke: FAILED' : 'smoke: OK')
+process.exit(failed ? 1 : 0)

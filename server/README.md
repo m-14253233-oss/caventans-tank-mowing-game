@@ -1,79 +1,74 @@
-# Ring Out relay and referee service
+# 霓虹战车：猎杀时刻 · 联机服务器
 
-This directory owns Ring Out's protocol and executable service. It is deployed separately from the
-static client; installing this template does not provision a computer or start the service. Hosting
-and acceptance are owned by the Game Skill's shared multiplayer guide (`game-multiplayer.md`).
+`authoritative_server.mjs` 是《霓虹战车：猎杀时刻》的房间服务：一个进程同时提供 WebSocket
+（`/ws`）与静态文件托管（默认 `../dist`），无需数据库。服务器是权威裁判：它生成并驱动怪物，
+判定每一发子弹是否命中、结算伤害、击杀与金币，并把结果广播给房间内所有玩家。
 
-- Node 22+, pinned pnpm dependencies: `pnpm install --frozen-lockfile --prod`.
-- Run `HOST=127.0.0.1 PORT=8787 node authoritative_server.mjs` after verifying the chosen port.
-  `PORT=0` picks a free port; the first stdout line is JSON with the bound `port`.
-- `ALLOWED_ORIGINS` is a comma-separated list of exact browser origins permitted in addition to the
-  same-origin deployment. Origin checks are not account authentication.
-- Optional `STATIC_ROOT` serves a complete built client (default `../dist`). Server source and private
-  configuration must never be placed in the static root.
-- `GET /healthz` reports process availability. `/ws?room=ABCD` connects a client. Room codes are 4–8
-  ASCII letters/digits and public invitations; this reference does not implement private rooms.
+```bash
+pnpm install            # 安装 ws 依赖
+PORT=8787 ALLOWED_ORIGINS=http://127.0.0.1:3000,http://localhost:3000 node authoritative_server.mjs
+pnpm test               # 协议与裁判测试（在随机端口启动独立进程）
+```
 
-## Protocol: ring-out-v2
+启动后第一行 stdout 输出一段 JSON（`{"port":8787,...}`），之后每分钟输出房间数。`/healthz`
+返回 `{"ok":true,"marker":"neon-hunt-v1",...}`，可用于探活。客户端只接受带 `/ws` 路径的
+`wss://` 地址，开发环境允许 `ws://`。
 
-This service does no physics. Each client simulates its own ball and publishes it. The service
-relays poses and contacts, and it alone decides rounds, ring-outs, points and the match winner.
+## 环境变量
 
-`welcome` contains `marker`, `room`, `role` (`p1` to `p4`, or `spectator`), a private
-`resume_token`, `rules` (`arena_radius`, `ball_radius`, `accel`, `damping`, `max_speed`,
-`restitution`, `win_score`) and `spawn` (`p1` to `p4`, each `x`, `z`). Every client moves its ball
-with these numbers. Reconnect adds the token as `resume` to the same endpoint and room. Do not log
-request queries or share this token. A resumed seat closes the previous socket with code `4001`.
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `PORT` | `8787` | 监听端口，`0` 表示随机端口 |
+| `HOST` | `0.0.0.0` | 监听地址 |
+| `ALLOWED_ORIGINS` | 空 | 逗号分隔的允许来源（如 `https://game.example.com`）；同源请求始终允许 |
+| `STATIC_ROOT` | `../dist` | 静态文件目录，构建产物 `dist/` 可直接由本服务托管 |
 
-`pose` from a client has `seq`, `round`, `x`, `z`, `vx`, `vz` and `lat` (the sender's one-way
-latency in ms). The service accepts it only from the seat's current socket, during `live`, for the
-current `round`, from a seat that is still in play, with a strictly increasing safe-integer `seq`,
-finite values, `|x, z|` at most arena radius + 4, `|vx, vz|` at most 2 × max speed and `lat` from 0
-to 1000. It relays a valid pose at once, with `seat`, to every other player and spectator, and it
-keeps the latest pose per seat for late joiners. Invalid poses are dropped without a reply.
+## 连接
 
-`hit` from a client has `to` (a seat), `round`, `jx` and `jz`: the impulse that the owner of `to`
-must apply after a contact. The service relays it, with the sender as `seat`, only to that owner,
-when both seats are in play, the round matches and `|jx, jz|` is at most 2 × max speed. The two
-balls' last poses must also be within reach: at most two ball radii plus 1 m apart, plus the
-distance each ball can move at its reported speed since its pose. The service relays at most one
-hit per pair every 150 ms. It does not simulate the contact.
+`wss://host/ws?room=ABC123&resume=<token>&car=<carId>`。房间号是 4–8 位大写字母或数字，
+第一个进入的玩家是 `p1`，之后是 `p2`–`p4`，再往后是观察者（每房最多 6 位，满员以 `1013`
+关闭）。`resume` 是断线重连令牌，60 秒内带着同一令牌回来会重新拿回原座位；`car` 是入场时
+选定的战车 ID。
 
-`ping` with a numeric `t` gets `pong` with the same `t`, so clients measure latency without clock
-synchronization.
+## 消息
 
-`room` is sent when something changes. It contains a monotonically increasing `seq`, `round`,
-`phase` (`waiting`, `countdown`, `live`, `point`, `ended`), `phase_ends_in_ms`, `seats.p1` to `p4`
-(`connected`, `playing`, `out`, `score`), `winner` and `event` (`seq`, `kind`, `seat`). Event kinds
-are `round`, `ringout`, `point` and `match`. `error` carries the same marker and room with the
-stable code `invalid_message`.
+客户端 → 服务器：
 
-## Referee rules
+| 消息 | 字段 | 说明 |
+| --- | --- | --- |
+| `start` | `level` | 只有 `p1` 有效，等待阶段开始关卡 |
+| `pose` | `seq, x, z, h, vx, vz, lat` | 位置、朝向、速度与延迟，约 12–20 次/秒 |
+| `shoot` | `weapon, x, z, dx, dz` | 开火：起点与方向，服务器沿射线判定命中 |
+| `car` | `car` | 等待阶段更换战车 |
+| `name` | `name` | 玩家昵称，去掉 HTML 字符，最长 10 字 |
+| `ping` | `t` | 延迟测量 |
 
-A round needs two connected players and starts after a 3 s countdown. Players who join during a
-round play from the next round. The first valid pose of a ball with its centre beyond the arena
-radius (10 m) puts that ball out (`ringout`). A player who disconnects, or resumes the seat from a
-new page, during a round is out of that round. A playing seat that sends no pose for 3 s is also out
-of the round, without a `ringout` event; a hidden browser tab stops sending. When at most one ball
-is left, that ball's seat scores 0.25 s later (`point`), unless that ball also goes out first. If
-no ball is left, nobody scores. The next round starts 1.5 s after a point. A seat that reaches 3 points wins (`match`), and a
-new match starts 5 s later. When fewer than two players stay connected, the round is void and the
-room waits.
+服务器 → 客户端：`welcome`（角色、重连令牌、规则、出生点）、`room`（4 Hz 房间快照，含每名
+玩家的生命值、击杀、金币、战车、昵称、复活倒计时与波次）、`monsters`（10 Hz 怪物快照，
+含种类、位置、血量、朝向）、`pose`（其他玩家姿态）、`event`（`hit` / `kill` / `enemy` /
+`wave` / `end`）、`pong`、`error`。所有消息带 `marker: "neon-hunt-v1"`，客户端遇到不认识的
+marker 会提示服务器需要更新。
 
-Trust model: the referee trusts each client's report of its own ball within the bounds above. A
-modified client can move its ball anywhere within 14 m of the centre from one pose to the next,
-refuse to fall, or push a ball within reach harder than the rules allow. This is acceptable for a
-casual game, not for ranked play.
+## 玩法规则
 
-Disconnected seats are reserved for 60 seconds. Empty rooms expire after ten minutes. Process
-restart loses rooms and scores. Capacity is bounded to 128 rooms, 256 connections and eight
-spectators per room (close code `1013` when full). Messages have a 4096-byte limit and a
-90-message/s ceiling. Slow clients and missed heartbeats are disconnected. This is a bounded MVP,
-not internet-scale matchmaking, persistent identity, ranked play or DDoS protection.
+房间为 42×42 的竞技场。`p1` 开始后，服务器按 `(2 + 波次×2) × (1 + 0.3×(人数-1))` 生成怪物，
+种类为爬虫、喷吐者、重装兽、无人机，最终波额外生成 Boss。怪物追击最近的存活玩家，近身或
+远程攻击扣血；玩家血量归零后 5 秒在出生点满血复活。开火按武器射速限流，服务器沿射线找到
+最近的命中目标，扣除伤害；击杀计入该玩家击杀数与金币（Boss 全额奖励，其余 80%）。清空
+当前波后 4 秒进入下一波，全部波次结束 12 秒后回到等待状态，可再次开始。
 
-## Checks
+信任模型：位置由各自客户端上报，服务器只校验范围与速度（场地 ±42、水平速度 ≤ 40、朝向
+≤ 100），不模拟车辆物理。射击由服务器裁决，客户端无法凭空击杀。这适合休闲联机，不适用于
+竞技排名。
 
-`pnpm test` starts an isolated process on port 0 and verifies four seats, spectators, room
-isolation, pose and hit validation and relay, the referee, reconnection and the Origin allowlist.
-`pnpm test:e2e -- wss://VERIFIED_HOST/ws` targets an explicitly chosen service, creates a temporary
-room, and checks that a pose past the edge from p2 gives p1 the point on both clients.
+## 容量与运维
+
+最多 128 个房间、256 个连接、每房 6 名观察者；单条消息上限 8 KB、每秒 90 条；空闲房间
+10 分钟回收；进程重启会丢失房间与比分。部署为 Node 22+ 常驻服务，前面加 TLS 反向代理，
+并把 `ALLOWED_ORIGINS` 设置为游戏页面来源；构建产物 `dist/` 可交给本服务托管，也可单独
+部署到静态托管。
+
+## 检查
+
+`pnpm test` 会在随机端口启动独立服务，覆盖座位与观察者分配、房间隔离、仅房主可开局、波次
+生成数量、姿态中继与越界/超速校验、射击击杀与金币结算、重连令牌与来源白名单。

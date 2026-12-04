@@ -1,11 +1,10 @@
 {
-  "name": "ring-out-server",
+  "name": "neon-hunt-server",
   "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "start": "node authoritative_server.mjs",
-    "test:e2e": "node e2e_clients.mjs",
     "test": "node --test server.test.mjs"
   },
   "dependencies": {

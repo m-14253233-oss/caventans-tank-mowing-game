@@ -1,4 +1,9 @@
 #!/usr/bin/env node
+/**
+ * 《霓虹战车：猎杀时刻》联机合作服务。
+ * 服务器拥有房间、座位、怪物、伤害、击杀、金币与波次；客户端拥有自己的战车移动与射击表现，
+ * 只上报姿态和开火意图，命中与收益由服务器裁决。
+ */
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { stat, realpath } from 'node:fs/promises';
@@ -8,159 +13,119 @@ import { dirname, extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer, WebSocket } from 'ws';
 
-const MARKER = 'ring-out-v2';
+const MARKER = 'neon-hunt-v1';
 const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 8787);
 const STATIC_ROOT = resolve(process.env.STATIC_ROOT || join(dirname(fileURLToPath(import.meta.url)), '../dist'));
-// Phase deadlines and seat expiry only. There is no physics tick: each client moves its own ball.
-const HOUSEKEEPING_HZ = 20;
+const TICK_HZ = 20;
+const SNAPSHOT_HZ = 10;
+const STATE_HZ = 4;
 const RECONNECT_GRACE_MS = 60_000;
 const ROOM_IDLE_MS = 10 * 60_000;
-
-// Gameplay rules. The server owns these numbers and sends them in `welcome.rules`; every client
-// runs the same movement and contact code with them (src/game/localBall.ts).
-const ARENA_RADIUS = 10;
-const BALL_RADIUS = 0.8;
-const ACCEL = 16;
-const DAMPING = 1.1;
-const MAX_SPEED = 9;
-const RESTITUTION = 0.95;
-const SPAWN_DISTANCE = 4;
-const WIN_SCORE = 3;
-const COUNTDOWN_MS = 3000;
-const POINT_MS = 1500;
-const ENDED_MS = 5000;
-const MIN_PLAYERS = 2;
+const RESPAWN_MS = 5000;
+const COUNTDOWN_MS = 2500;
+const WAVE_GAP_MS = 4000;
+const END_MS = 12000;
+const MAX_PLAYERS = 4;
+const MAX_SPECTATORS = 6;
 const SEATS = ['p1', 'p2', 'p3', 'p4'];
-// Opposite pairs first: two players face each other, four sit on a cross.
-const SPAWN = {
-  p1: { x: 0, z: SPAWN_DISTANCE }, p2: { x: 0, z: -SPAWN_DISTANCE },
-  p3: { x: SPAWN_DISTANCE, z: 0 }, p4: { x: -SPAWN_DISTANCE, z: 0 },
+const ARENA = 42;
+const SPAWN = { p1: { x: 0, z: 26 }, p2: { x: 26, z: 0 }, p3: { x: 0, z: -26 }, p4: { x: -26, z: 0 } };
+const LEVELS = {
+  'neon-city': { name: '霓虹都市', waves: 4, boss: true },
+  wasteland: { name: '沙漠废土', waves: 5, boss: true },
+  'frozen-base': { name: '冰雪基地', waves: 5, boss: true },
+  'lava-core': { name: '熔岩核心', waves: 6, boss: true },
 };
-// Relay bounds: loose enough for a full-speed bump and a ball leaving the edge, tight enough to
-// drop garbage. They are not a cheat check; clients report their own ball (README: trust model).
-const POSE_POSITION_LIMIT = ARENA_RADIUS + 4;
-const POSE_SPEED_LIMIT = MAX_SPEED * 2;
-// A contact impulse is at most (1 + RESTITUTION) * closing / 2 with closing up to 2 * MAX_SPEED.
-const HIT_IMPULSE_LIMIT = MAX_SPEED * 2;
-const MAX_LATENCY_MS = 1000;
+const MONSTERS = {
+  crawler: { hp: 34, speed: 4.2, damage: 6, radius: 0.9, reward: 12, interval: 1500 },
+  spitter: { hp: 58, speed: 2.7, damage: 8, radius: 1.0, reward: 20, range: 16, interval: 2400 },
+  brute: { hp: 210, speed: 2.3, damage: 16, radius: 1.8, reward: 55, interval: 1600 },
+  drone: { hp: 46, speed: 5.0, damage: 7, radius: 1.0, reward: 18, range: 13, interval: 2000 },
+  boss: { hp: 2600, speed: 2.2, damage: 22, radius: 3.4, reward: 600, range: 26, interval: 1600 },
+};
+const WEAPONS = {
+  cannon: { damage: 9, rate: 7 }, laser: { damage: 6, rate: 12 }, plasma: { damage: 26, rate: 2.2 },
+  tesla: { damage: 11, rate: 5 }, missile: { damage: 22, rate: 2.6 }, grenade: { damage: 32, rate: 1.7 },
+  railgun: { damage: 46, rate: 1.15 }, void: { damage: 7, rate: 14 },
+};
+const MAX_SHOT_RANGE = 62;
 const MAX_MESSAGES_PER_SECOND = 90;
-// A playing seat that sends no pose for this long is out of the round (a hidden tab stops sending
-// but keeps its socket), so a round always ends.
-const SILENT_MS = 3000;
-// When at most one ball is left, wait this long before scoring: a near-simultaneous fall is no point.
-const RING_OUT_GRACE_MS = 250;
-// A hit is relayed only when the two balls' last poses are within reach of each other, and at most
-// once per pair in this interval (clients send one per pair per `HIT_WINDOW`, at least 250 ms).
-const HIT_REACH_SLACK = 1;
-const HIT_MIN_INTERVAL_MS = 150;
 
 const MIME = new Map([
-  ['.html', 'text/html; charset=utf-8'],
-  ['.js', 'text/javascript; charset=utf-8'],
-  ['.css', 'text/css; charset=utf-8'],
-  ['.json', 'application/json; charset=utf-8'],
-  ['.wasm', 'application/wasm'],
-  ['.png', 'image/png'],
-  ['.jpg', 'image/jpeg'],
-  ['.webp', 'image/webp'],
-  ['.svg', 'image/svg+xml'],
-  ['.ttf', 'font/ttf'],
-  ['.woff2', 'font/woff2'],
-  ['.glb', 'model/gltf-binary'],
-  ['.ogg', 'audio/ogg'],
-  ['.mp3', 'audio/mpeg'],
-  ['.wav', 'audio/wav'],
+  ['.html', 'text/html; charset=utf-8'], ['.js', 'text/javascript; charset=utf-8'], ['.css', 'text/css; charset=utf-8'],
+  ['.json', 'application/json; charset=utf-8'], ['.wasm', 'application/wasm'], ['.png', 'image/png'], ['.jpg', 'image/jpeg'],
+  ['.webp', 'image/webp'], ['.svg', 'image/svg+xml'], ['.ttf', 'font/ttf'], ['.woff2', 'font/woff2'],
+  ['.glb', 'model/gltf-binary'], ['.mp3', 'audio/mpeg'], ['.ogg', 'audio/ogg'], ['.wav', 'audio/wav'],
 ]);
 
 const rooms = new Map();
 const MAX_ROOMS = 128;
 const MAX_CLIENTS = 256;
-const MAX_SPECTATORS = 8;
-const MAX_BUFFERED_BYTES = 64 * 1024;
-const allowedOrigins = new Set((process.env.ALLOWED_ORIGINS || '').split(',').map(value => value.trim()).filter(Boolean));
+const MAX_BUFFERED_BYTES = 96 * 1024;
+const allowedOrigins = new Set((process.env.ALLOWED_ORIGINS || '').split(',').map(v => v.trim()).filter(Boolean));
 if (!Number.isInteger(PORT) || PORT < 0 || PORT > 65535) throw new Error('Invalid PORT');
+
+const finite = v => typeof v === 'number' && Number.isFinite(v);
+const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 function cleanRoomCode(value) {
   const code = String(value || '').toUpperCase();
   return /^[A-Z0-9]{4,8}$/.test(code) ? code : '';
 }
-
-function token() {
-  return randomBytes(18).toString('base64url');
-}
-
+function token() { return randomBytes(18).toString('base64url'); }
 function sendText(ws, text) {
   if (ws.bufferedAmount > MAX_BUFFERED_BYTES) { ws.terminate(); return; }
   if (ws.readyState === WebSocket.OPEN) ws.send(text);
 }
-
-function send(ws, payload) {
-  sendText(ws, JSON.stringify(payload));
-}
+function send(ws, payload) { sendText(ws, JSON.stringify(payload)); }
 
 function emptySeat() {
-  // `playing`: took part when the current round went live. `out`: left the arena or the room this round.
-  // `poseAt`: when the last pose arrived (or the round went live). `hitAt`: last relayed hit per target.
-  return { token: '', socket: null, disconnectedAt: 0, score: 0, playing: false, out: false, poseSeq: 0, pose: null, poseAt: 0, hitAt: {} };
+  return {
+    token: '', socket: null, disconnectedAt: 0, hp: 120, maxHp: 120, kills: 0, coins: 0,
+    car: 'anvil', name: '', alive: true, respawnAt: 0, playing: false, pose: null, poseSeq: 0, poseAt: 0, shotAt: 0,
+  };
 }
 
-const finite = value => typeof value === 'number' && Number.isFinite(value);
-
-/**
- * One room: seats, phases, scores and the ring-out referee. Clients simulate and draw their own
- * balls; the room forwards each owner's pose to everyone else at once and only decides outcomes.
- */
+/** 一个房间：座位、怪物、波次与战斗结算。 */
 class Room {
   constructor(code) {
     this.code = code;
     this.lastActivity = Date.now();
     this.seq = 0;
-    this.round = 0;
+    this.eventSeq = 0;
     this.event = { seq: 0, kind: '', seat: '' };
-    this.winner = '';
     this.phase = 'waiting';
+    this.level = 'neon-city';
+    this.wave = 0;
+    this.waveTotal = LEVELS[this.level].waves;
     this.phaseEndsAt = 0;
-    // While live: when the last ball standing scores, unless it also falls first.
-    this.settleAt = 0;
-    this.seats = Object.fromEntries(SEATS.map(side => [side, emptySeat()]));
+    this.seats = Object.fromEntries(SEATS.map(s => [s, emptySeat()]));
     this.observers = new Set();
+    this.monsters = new Map();
+    this.nextMonsterId = 1;
+    this.monsterSeq = 0;
+    this.lastSnapshot = 0;
+    this.lastState = 0;
+    this.bossSpawned = false;
   }
 
-  connected(side) {
-    return this.seats[side].socket?.readyState === WebSocket.OPEN;
-  }
+  connected(side) { return this.seats[side].socket?.readyState === WebSocket.OPEN; }
+  connectedSeats() { return SEATS.filter(s => this.connected(s)); }
+  activePlayers() { return SEATS.filter(s => this.connected(s) && this.seats[s].alive && this.seats[s].playing); }
 
-  connectedSeats() {
-    return SEATS.filter(side => this.connected(side));
-  }
-
-  alive() {
-    return SEATS.filter(side => this.seats[side].playing && !this.seats[side].out && this.connected(side));
-  }
-
-  attach(ws, side) {
-    Object.assign(this.seats[side], { socket: ws, disconnectedAt: 0, poseSeq: 0 });
-  }
-
-  claim(ws, resumeToken) {
+  claim(ws, resumeToken, car) {
     this.lastActivity = Date.now();
     let role = 'spectator';
-    let resumedMidRound = false;
     for (const side of SEATS) {
       const seat = this.seats[side];
       if (resumeToken && seat.token === resumeToken && (!seat.disconnectedAt || Date.now() - seat.disconnectedAt <= RECONNECT_GRACE_MS)) {
-        if (seat.socket && seat.socket !== ws && seat.socket.readyState === WebSocket.OPEN) {
-          seat.socket.close(4001, 'seat resumed elsewhere');
-        }
-        // A seat that comes back mid-round is out of it, like one that left: the new page cannot
-        // restore its ball, and a spawn pose would move it.
-        if (this.phase === 'live' && seat.playing && !seat.out) {
-          seat.out = true;
-          resumedMidRound = true;
-        }
+        if (seat.socket && seat.socket !== ws && seat.socket.readyState === WebSocket.OPEN) seat.socket.close(4001, 'seat resumed elsewhere');
         role = side;
-        this.attach(ws, side);
+        seat.socket = ws;
+        seat.disconnectedAt = 0;
+        if (!seat.alive) { seat.alive = true; seat.hp = seat.maxHp; seat.respawnAt = 0; }
         break;
       }
     }
@@ -168,9 +133,8 @@ class Room {
       for (const side of SEATS) {
         if (!this.seats[side].token) {
           role = side;
-          // A new player starts at 0 and joins at the next round that goes live.
-          Object.assign(this.seats[side], { token: token(), score: 0, playing: false, out: false, pose: null });
-          this.attach(ws, side);
+          Object.assign(this.seats[side], { token: token(), kills: 0, coins: 0, hp: 120, maxHp: 120, alive: true, playing: false, pose: null, respawnAt: 0 });
+          this.seats[side].socket = ws;
           break;
         }
       }
@@ -179,20 +143,17 @@ class Room {
       if (this.observers.size >= MAX_SPECTATORS) { ws.close(1013, 'room full'); return; }
       this.observers.add(ws);
     }
+    if (car) this.seats[role]?.car && (this.seats[role].car = String(car).slice(0, 32));
     ws.room = this;
     ws.role = role;
-    const resume = role === 'spectator' ? '' : this.seats[role].token;
-    send(ws, { type: 'welcome', marker: MARKER, room: this.code, role, resume_token: resume,
-      rules: { arena_radius: ARENA_RADIUS, ball_radius: BALL_RADIUS, accel: ACCEL, damping: DAMPING, max_speed: MAX_SPEED, restitution: RESTITUTION, win_score: WIN_SCORE },
-      spawn: SPAWN });
-    if (resumedMidRound) this.checkRoundEnd(Date.now());
-    this.tryStart(Date.now());
-    this.broadcast();
-    // A late joiner sees every ball still in play at once instead of waiting for its next pose.
-    for (const side of SEATS) {
-      const pose = this.seats[side].pose;
-      if (pose && side !== role && this.seats[side].playing && !this.seats[side].out) send(ws, this.poseMessage(side, pose));
-    }
+    const seat = this.seats[role];
+    send(ws, {
+      type: 'welcome', marker: MARKER, room: this.code, role,
+      resume_token: role === 'spectator' ? '' : seat.token,
+      rules: { arena: ARENA, max_hp: 120, wave_total: this.waveTotal, level: this.level },
+      spawn: SPAWN,
+    });
+    this.broadcastState();
   }
 
   release(ws) {
@@ -200,198 +161,309 @@ class Room {
     if (ws.role in this.seats) {
       const seat = this.seats[ws.role];
       if (seat.socket === ws) {
-        Object.assign(seat, { socket: null, disconnectedAt: Date.now() });
-        if (this.phase !== 'waiting' && this.connectedSeats().length < MIN_PLAYERS) {
-          // Not enough players left: the round is void and nobody scores.
-          this.setPhase('waiting', 0);
-        } else if (this.phase === 'live' && seat.playing && !seat.out) {
-          // A player who leaves mid-round is out of it, without a ring-out event.
-          seat.out = true;
-          this.checkRoundEnd(Date.now());
-        }
+        seat.socket = null;
+        seat.disconnectedAt = Date.now();
+        seat.alive = false;
       }
     } else {
       this.observers.delete(ws);
     }
-    this.broadcast();
+    if (this.phase === 'live' && this.activePlayers().length === 0) {
+      this.phase = 'waiting';
+      this.phaseEndsAt = 0;
+    }
+    this.broadcastState();
   }
 
-  /** Relays an owner's pose and referees it. Returns nothing; invalid or stale poses are dropped. */
-  pose(side, message) {
+  setCar(side, car) {
     const seat = this.seats[side];
-    if (this.phase !== 'live' || !seat.playing || seat.out || message.round !== this.round) return;
-    if (!Number.isSafeInteger(message.seq) || message.seq <= seat.poseSeq) return;
-    const { x, z, vx, vz, lat } = message;
-    if (![x, z, vx, vz].every(finite) || Math.hypot(x, z) > POSE_POSITION_LIMIT || Math.hypot(vx, vz) > POSE_SPEED_LIMIT) return;
-    if (!Number.isSafeInteger(lat) || lat < 0 || lat > MAX_LATENCY_MS) return;
-    seat.poseSeq = message.seq;
-    seat.pose = { seq: message.seq, x, z, vx, vz, lat };
+    if (!seat || this.phase === 'live') return;
+    seat.car = String(car || 'anvil').slice(0, 32);
+    this.broadcastState();
+  }
+
+  setName(side, name) {
+    const seat = this.seats[side];
+    if (!seat) return;
+    seat.name = String(name || '').replace(/[<>&"'`]/g, '').trim().slice(0, 10) || `车手 ${side.slice(1)}`;
+    this.broadcastState();
+  }
+
+  start(level) {
+    if (this.phase !== 'waiting') return;
+    if (LEVELS[level]) this.level = level;
+    this.waveTotal = LEVELS[this.level].waves;
+    this.wave = 0;
+    this.phase = 'live';
+    this.phaseEndsAt = 0;
+    this.bossSpawned = false;
+    for (const side of SEATS) {
+      const seat = this.seats[side];
+      if (this.connected(side)) {
+        Object.assign(seat, { playing: true, alive: true, hp: 120, kills: 0, coins: 0, respawnAt: 0 });
+      }
+    }
+    this.spawnWave(1);
+    this.emit('wave', '');
+    this.broadcastState();
+  }
+
+  spawnWave(wave) {
+    this.wave = wave;
+    const players = Math.max(1, this.connectedSeats().length);
+    const scale = 1 + (players - 1) * 0.3;
+    const count = Math.round((2 + wave * 2) * scale);
+    const bossWave = wave >= this.waveTotal;
+    for (let i = 0; i < count; i += 1) {
+      const kinds = wave >= 3 ? ['crawler', 'crawler', 'spitter', 'drone', 'brute'] : ['crawler', 'crawler', 'crawler', 'spitter', 'drone'];
+      this.spawnMonster(kinds[Math.floor(Math.random() * kinds.length)]);
+    }
+    if (bossWave && !this.bossSpawned) {
+      this.bossSpawned = true;
+      this.spawnMonster('boss');
+    }
+    this.broadcastMonsters(true);
+  }
+
+  spawnMonster(kind) {
+    const def = MONSTERS[kind];
+    const angle = Math.random() * Math.PI * 2;
+    const radius = 30 + Math.random() * 14;
+    const monster = {
+      id: this.nextMonsterId++, kind, x: Math.cos(angle) * radius, z: Math.sin(angle) * radius,
+      hp: def.hp, maxHp: def.hp, heading: 0, attackAt: 0, alive: true,
+    };
+    this.monsters.set(monster.id, monster);
+    return monster;
+  }
+
+  /** 客户端姿态：只做范围与速率校验，然后转发给其他玩家与观察者。 */
+  pose(side, msg) {
+    const seat = this.seats[side];
+    if (!seat || this.phase !== 'live') return;
+    if (!Number.isSafeInteger(msg.seq) || msg.seq <= seat.poseSeq) return;
+    const { x, z, h, vx, vz, lat } = msg;
+    if (![x, z, h, vx, vz].every(finite)) return;
+    if (Math.abs(x) > ARENA || Math.abs(z) > ARENA) return;
+    if (Math.hypot(vx, vz) > 40 || Math.abs(h) > 100) return;
+    if (!Number.isSafeInteger(lat) || lat < 0 || lat > 1000) return;
+    seat.poseSeq = msg.seq;
+    seat.pose = { x, z, h, vx, vz, lat };
     seat.poseAt = Date.now();
     this.lastActivity = seat.poseAt;
-    const text = JSON.stringify(this.poseMessage(side, seat.pose));
-    for (const other of SEATS) {
-      if (other !== side && this.connected(other)) sendText(this.seats[other].socket, text);
-    }
+    const text = JSON.stringify({ type: 'pose', marker: MARKER, room: this.code, seat: side, x, z, h, vx, vz, lat });
+    for (const other of SEATS) if (other !== side && this.connected(other)) sendText(this.seats[other].socket, text);
     for (const socket of this.observers) sendText(socket, text);
-    // Referee: the first reported pose outside the arena puts that ball out of the round.
-    if (Math.hypot(x, z) > ARENA_RADIUS) {
-      seat.out = true;
-      this.emit('ringout', side);
-      this.checkRoundEnd(Date.now());
-    }
   }
 
-  /**
-   * Relays one contact to the owner of the ball that was hit: the client that detected the contact
-   * applied its own half and sends the other half here. The server does not simulate it; it only
-   * drops hits between balls that are out of reach of each other, and repeats within an interval.
-   */
-  hit(side, message) {
+  /** 开火：服务器沿射线判定怪物命中，结算伤害、击杀与金币。 */
+  shoot(side, msg) {
     const seat = this.seats[side];
-    const target = message.to;
-    if (this.phase !== 'live' || !seat.playing || seat.out || message.round !== this.round) return;
-    if (!SEATS.includes(target) || target === side || !this.connected(target)) return;
-    if (!this.seats[target].playing || this.seats[target].out) return;
-    const { jx, jz } = message;
-    if (![jx, jz].every(finite) || Math.hypot(jx, jz) > HIT_IMPULSE_LIMIT) return;
+    if (!seat || this.phase !== 'live' || !seat.alive) return;
+    const weapon = WEAPONS[msg.weapon];
+    if (!weapon) return;
     const now = Date.now();
-    if (!this.withinReach(side, target, now) || now - (seat.hitAt[target] || 0) < HIT_MIN_INTERVAL_MS) return;
-    seat.hitAt[target] = now;
-    send(this.seats[target].socket, { type: 'hit', marker: MARKER, room: this.code, seat: side, round: this.round, jx, jz });
-  }
-
-  /**
-   * Whether two balls can touch now: their last poses (spawn before the first one) are at most two
-   * radii apart, plus a slack and the distance each ball may have moved since its pose was taken.
-   */
-  withinReach(a, b, now) {
-    const ball = side => {
-      const seat = this.seats[side];
-      const pose = seat.pose || { ...SPAWN[side], vx: 0, vz: 0, lat: 0 };
-      const age = (Math.min(now - seat.poseAt, MAX_LATENCY_MS) + pose.lat) / 1000;
-      return { ...pose, travel: Math.hypot(pose.vx, pose.vz) * age };
-    };
-    const from = ball(a), to = ball(b);
-    return Math.hypot(from.x - to.x, from.z - to.z) <= 2 * BALL_RADIUS + HIT_REACH_SLACK + from.travel + to.travel;
-  }
-
-  poseMessage(side, pose) {
-    return { type: 'pose', marker: MARKER, room: this.code, seat: side, round: this.round, ...pose };
-  }
-
-  setPhase(phase, durationMs, now = Date.now()) {
-    this.phase = phase;
-    this.phaseEndsAt = durationMs > 0 ? now + durationMs : 0;
-    this.settleAt = 0;
-    if (phase === 'waiting') {
-      for (const side of SEATS) Object.assign(this.seats[side], { playing: false, out: false, pose: null });
+    if (now - seat.shotAt < 1000 / (weapon.rate * 1.6)) return;
+    const { x, z, dx, dz } = msg;
+    if (![x, z, dx, dz].every(finite) || Math.abs(x) > ARENA || Math.abs(z) > ARENA) return;
+    const len = Math.hypot(dx, dz);
+    if (len < 0.01 || len > 1.2) return;
+    seat.shotAt = now;
+    const nx = dx / len, nz = dz / len;
+    let best = null;
+    let bestT = MAX_SHOT_RANGE;
+    for (const monster of this.monsters.values()) {
+      if (!monster.alive) continue;
+      const rx = monster.x - x, rz = monster.z - z;
+      const t = rx * nx + rz * nz;
+      if (t < 0 || t > MAX_SHOT_RANGE) continue;
+      const perp = Math.abs(rx * nz - rz * nx);
+      if (perp > MONSTERS[monster.kind].radius + 1.2) continue;
+      if (t < bestT) { bestT = t; best = monster; }
     }
+    if (!best) {
+      this.emitEvent({ kind: 'hit', x: x + nx * 30, z: z + nz * 30, seat: '' });
+      return;
+    }
+    const damage = Math.round(weapon.damage * 10) / 10;
+    best.hp -= damage;
+    if (best.hp > 0) {
+      this.emitEvent({ kind: 'hit', x: best.x, z: best.z, seat: '' });
+      return;
+    }
+    best.alive = false;
+    this.monsters.delete(best.id);
+    seat.kills += 1;
+    const coins = Math.round(MONSTERS[best.kind].reward * (best.kind === 'boss' ? 1 : 0.8));
+    seat.coins += coins;
+    this.emitEvent({ kind: 'kill', x: best.x, z: best.z, seat: side, coins, monster: best.kind });
+    this.broadcastMonsters(true);
+    this.broadcastState();
+    this.checkWave(now);
   }
 
-  tryStart(now) {
-    if (this.phase !== 'waiting' || this.connectedSeats().length < MIN_PLAYERS) return;
-    if (this.winner) this.resetMatch();
-    this.startRound(now);
-  }
-
-  resetMatch() {
-    this.winner = '';
-    for (const side of SEATS) this.seats[side].score = 0;
-  }
-
-  startRound(now) {
-    this.round += 1;
-    for (const side of SEATS) Object.assign(this.seats[side], { playing: false, out: false, pose: null, poseAt: 0, hitAt: {} });
-    this.setPhase('countdown', COUNTDOWN_MS, now);
-  }
-
-  /**
-   * Ends the round once at most one ball is left. The last ball standing takes the point after
-   * `RING_OUT_GRACE_MS`; if it also goes out within that time, nobody scores.
-   */
-  checkRoundEnd(now) {
+  checkWave(now) {
     if (this.phase !== 'live') return;
-    const alive = this.alive();
-    if (alive.length > 1) return;
-    if (alive.length === 1) {
-      if (!this.settleAt) this.settleAt = now + RING_OUT_GRACE_MS;
-      if (now < this.settleAt) return;
+    const alive = [...this.monsters.values()].filter(m => m.alive);
+    if (alive.length > 0) return;
+    if (this.wave >= this.waveTotal) {
+      this.phase = 'ended';
+      this.phaseEndsAt = now + END_MS;
+      this.emit('end', '');
+      this.broadcastState();
+      return;
     }
-    const winner = alive[0] || '';
-    if (winner) this.seats[winner].score += 1;
-    if (winner && this.seats[winner].score >= WIN_SCORE) {
-      this.winner = winner;
-      this.setPhase('ended', ENDED_MS, now);
-      this.emit('match', winner);
-    } else {
-      this.setPhase('point', POINT_MS, now);
-      this.emit('point', winner);
-    }
+    this.phaseEndsAt = now + WAVE_GAP_MS;
+    this.pendingWave = this.wave + 1;
+    this.broadcastState();
+  }
+
+  damagePlayer(side, amount) {
+    const seat = this.seats[side];
+    if (!seat || !seat.alive || this.phase !== 'live') return;
+    seat.hp = Math.max(0, seat.hp - amount);
+    if (seat.hp > 0) return;
+    seat.alive = false;
+    seat.respawnAt = Date.now() + RESPAWN_MS;
+    this.emitEvent({ kind: 'enemy', x: seat.pose?.x ?? SPAWN[side].x, z: seat.pose?.z ?? SPAWN[side].z, seat: side });
+    this.broadcastState();
   }
 
   tick(now) {
     for (const side of SEATS) {
       const seat = this.seats[side];
       if (seat.token && seat.disconnectedAt && now - seat.disconnectedAt > RECONNECT_GRACE_MS) {
-        seat.token = '';
-        seat.disconnectedAt = 0;
-        seat.score = 0;
+        Object.assign(seat, { token: '', disconnectedAt: 0, playing: false, alive: false, kills: 0, coins: 0, pose: null });
+      }
+      if (!seat.alive && seat.respawnAt && now >= seat.respawnAt && this.connected(side)) {
+        seat.alive = true;
+        seat.hp = seat.maxHp;
+        seat.respawnAt = 0;
+        seat.pose = { x: SPAWN[side].x, z: SPAWN[side].z, h: 0, vx: 0, vz: 0, lat: 0 };
+        this.broadcastState();
       }
     }
-    if (this.phase !== 'waiting' && this.connectedSeats().length < MIN_PLAYERS) {
-      this.setPhase('waiting', 0, now);
-      this.broadcast();
+    if (this.phase === 'waiting') return;
+    if (this.phase === 'ended') {
+      if (now >= this.phaseEndsAt) {
+        this.reset();
+      }
       return;
     }
     if (this.phase === 'live') {
-      // A silent seat is out without a ring-out event, like one that left.
-      const silent = this.alive().filter(side => now - this.seats[side].poseAt > SILENT_MS);
-      for (const side of silent) this.seats[side].out = true;
-      this.checkRoundEnd(now);
-      if (silent.length && this.phase === 'live') this.broadcast();
-      return;
+      if (this.connectedSeats().length === 0) { this.phase = 'waiting'; this.phaseEndsAt = 0; return; }
+      if (this.pendingWave && now >= this.phaseEndsAt) {
+        this.spawnWave(this.pendingWave);
+        this.pendingWave = 0;
+        this.emit('wave', '');
+        this.broadcastState();
+      }
+      this.tickMonsters(now);
+      if (now - this.lastSnapshot > 1000 / SNAPSHOT_HZ) this.broadcastMonsters();
+      if (now - this.lastState > 1000 / STATE_HZ) this.broadcastState();
     }
-    if (!this.phaseEndsAt || now < this.phaseEndsAt) return;
-    if (this.phase === 'countdown') {
-      // Everyone seated when the round goes live plays it; later arrivals wait for the next one.
-      for (const side of this.connectedSeats()) Object.assign(this.seats[side], { playing: true, poseAt: now });
-      this.setPhase('live', 0, now);
-      this.emit('round', '');
-    } else {
-      if (this.phase === 'ended') this.resetMatch();
-      this.startRound(now);
-      this.broadcast();
+  }
+
+  reset() {
+    this.phase = 'waiting';
+    this.wave = 0;
+    this.phaseEndsAt = 0;
+    this.pendingWave = 0;
+    this.bossSpawned = false;
+    this.monsters.clear();
+    for (const side of SEATS) {
+      const seat = this.seats[side];
+      Object.assign(seat, { hp: 120, alive: true, respawnAt: 0, kills: 0, coins: 0, playing: false });
+    }
+    this.broadcastMonsters(true);
+    this.broadcastState();
+  }
+
+  tickMonsters(now) {
+    const players = this.activePlayers();
+    if (players.length === 0) return;
+    for (const monster of [...this.monsters.values()]) {
+      if (!monster.alive) continue;
+      const def = MONSTERS[monster.kind];
+      let target = null;
+      let best = Infinity;
+      for (const side of players) {
+        const seat = this.seats[side];
+        const p = seat.pose ?? SPAWN[side];
+        const d = Math.hypot(p.x - monster.x, p.z - monster.z);
+        if (d < best) { best = d; target = { side, x: p.x, z: p.z }; }
+      }
+      if (!target) continue;
+      const dx = target.x - monster.x, dz = target.z - monster.z;
+      const d = Math.max(0.001, Math.hypot(dx, dz));
+      monster.heading = Math.atan2(dx, dz);
+      const range = def.range ? def.range * 0.8 : def.radius + 2.2;
+      if (d > range) {
+        const step = (def.speed * 1) / TICK_HZ;
+        monster.x += (dx / d) * step;
+        monster.z += (dz / d) * step;
+        monster.x = clamp(monster.x, -ARENA + 2, ARENA - 2);
+        monster.z = clamp(monster.z, -ARENA + 2, ARENA - 2);
+      }
+      if (d <= range + 1.2 && now >= monster.attackAt) {
+        monster.attackAt = now + (def.interval ?? 1300);
+        if (def.range) {
+          this.emitEvent({ kind: 'enemy', x: target.x, z: target.z, seat: target.side });
+          this.damagePlayer(target.side, def.damage);
+        } else {
+          this.damagePlayer(target.side, def.damage);
+        }
+      }
     }
   }
 
   emit(kind, seat) {
     this.event = { seq: this.event.seq + 1, kind, seat };
-    this.broadcast();
+    this.broadcastState();
+  }
+
+  emitEvent(payload) {
+    this.eventSeq += 1;
+    const message = { type: 'event', marker: MARKER, room: this.code, seq: this.eventSeq, ...payload };
+    const text = JSON.stringify(message);
+    for (const side of SEATS) if (this.connected(side)) sendText(this.seats[side].socket, text);
+    for (const socket of this.observers) sendText(socket, text);
+  }
+
+  broadcastMonsters(force = false) {
+    if (!force && this.phase !== 'live') return;
+    this.monsterSeq += 1;
+    this.lastSnapshot = Date.now();
+    const list = [...this.monsters.values()].filter(m => m.alive).slice(0, 120).map(m => ({
+      id: m.id, kind: m.kind, x: Math.round(m.x * 10) / 10, z: Math.round(m.z * 10) / 10,
+      hp: Math.max(0, Math.round(m.hp)), max_hp: m.maxHp, heading: Math.round(m.heading * 100) / 100,
+    }));
+    const text = JSON.stringify({ type: 'monsters', marker: MARKER, room: this.code, seq: this.monsterSeq, list });
+    for (const side of SEATS) if (this.connected(side)) sendText(this.seats[side].socket, text);
+    for (const socket of this.observers) sendText(socket, text);
   }
 
   snapshot() {
     this.seq += 1;
     const seats = {};
     for (const side of SEATS) {
-      const seat = this.seats[side];
-      seats[side] = { connected: this.connected(side), playing: seat.playing, out: seat.out, score: seat.score };
+      const s = this.seats[side];
+      seats[side] = {
+        connected: this.connected(side), playing: s.playing, hp: Math.round(s.hp), max_hp: s.maxHp,
+        kills: s.kills, coins: s.coins, car: s.car, name: s.name || `车手 ${side.slice(1)}`,
+        alive: s.alive, respawn_ms: s.respawnAt ? Math.max(0, s.respawnAt - Date.now()) : 0,
+      };
     }
     return {
-      type: 'room', marker: MARKER, room: this.code, seq: this.seq, round: this.round,
-      phase: this.phase,
-      phase_ends_in_ms: this.phaseEndsAt ? Math.max(0, this.phaseEndsAt - Date.now()) : 0,
-      seats,
-      winner: this.winner,
-      event: { ...this.event },
+      type: 'room', marker: MARKER, room: this.code, seq: this.seq, phase: this.phase,
+      wave: this.wave, wave_total: this.waveTotal, level: this.level, seats, event: { ...this.event },
     };
   }
 
-  /** Room state goes out only when it changes; poses carry all movement. */
-  broadcast() {
+  broadcastState() {
+    this.lastState = Date.now();
     const text = JSON.stringify(this.snapshot());
-    for (const side of SEATS) {
-      if (this.connected(side)) sendText(this.seats[side].socket, text);
-    }
+    for (const side of SEATS) if (this.connected(side)) sendText(this.seats[side].socket, text);
     for (const socket of this.observers) {
       if (socket.readyState === WebSocket.OPEN) sendText(socket, text);
       else this.observers.delete(socket);
@@ -438,45 +510,41 @@ const httpServer = createServer(async (request, response) => {
   }
 });
 
-const websocketServer = new WebSocketServer({ noServer: true, maxPayload: 4096 });
+const websocketServer = new WebSocketServer({ noServer: true, maxPayload: 8192 });
 httpServer.on('upgrade', (request, socket, head) => {
   let url;
   try { url = new URL(request.url || '/', `http://${request.headers.host || 'localhost'}`); }
   catch { socket.destroy(); return; }
   const origin = request.headers.origin;
   let sameOrigin = false;
-  try { sameOrigin = Boolean(origin) && ['http:', 'https:'].includes(new URL(origin).protocol) && new URL(origin).host === request.headers.host; } catch {}
+  try { sameOrigin = Boolean(origin) && ['http:', 'https:'].includes(new URL(origin).protocol) && new URL(origin).host === request.headers.host; } catch { /* ignore */ }
   if (websocketServer.clients.size >= MAX_CLIENTS || (origin && !sameOrigin && !allowedOrigins.has(origin))) { socket.destroy(); return; }
-  if (url.pathname !== '/ws') {
-    socket.destroy();
-    return;
-  }
+  if (url.pathname !== '/ws') { socket.destroy(); return; }
   const roomCode = cleanRoomCode(url.searchParams.get('room'));
-  if (!roomCode || (!rooms.has(roomCode) && rooms.size >= MAX_ROOMS)) {
-    socket.destroy();
-    return;
-  }
+  if (!roomCode || (!rooms.has(roomCode) && rooms.size >= MAX_ROOMS)) { socket.destroy(); return; }
   websocketServer.handleUpgrade(request, socket, head, ws => {
-    websocketServer.emit('connection', ws, request, roomCode, url.searchParams.get('resume') || '');
+    websocketServer.emit('connection', ws, request, roomCode, url.searchParams.get('resume') || '', url.searchParams.get('car') || '');
   });
 });
 
-
-websocketServer.on('connection', (ws, _request, roomCode, resumeToken) => {
+websocketServer.on('connection', (ws, _request, roomCode, resumeToken, car) => {
   const room = roomFor(roomCode);
   ws.alive = true;
   ws.on('pong', () => { ws.alive = true; });
   let messageWindow = Date.now();
   let messageCount = 0;
-  room.claim(ws, resumeToken);
+  room.claim(ws, resumeToken, car);
   ws.on('message', data => {
     try {
       if (Date.now() - messageWindow >= 1000) { messageWindow = Date.now(); messageCount = 0; }
       if (++messageCount > MAX_MESSAGES_PER_SECOND) { ws.close(1008, 'message rate exceeded'); return; }
       const message = JSON.parse(data.toString());
-      if (message?.type === 'pose' && room.seats[ws.role]?.socket === ws) room.pose(ws.role, message);
-      else if (message?.type === 'hit' && room.seats[ws.role]?.socket === ws) room.hit(ws.role, message);
-      // Clients measure their latency with this echo; it also keeps their idle timer fed.
+      const side = ws.role;
+      if (message?.type === 'pose' && room.seats[side]?.socket === ws) room.pose(side, message);
+      else if (message?.type === 'shoot' && room.seats[side]?.socket === ws) room.shoot(side, message);
+      else if (message?.type === 'car' && room.seats[side]?.socket === ws) room.setCar(side, message.car);
+      else if (message?.type === 'name' && room.seats[side]?.socket === ws) room.setName(side, message.name);
+      else if (message?.type === 'start' && side === 'p1' && room.seats[side]?.socket === ws) room.start(String(message.level || 'neon-city'));
       else if (message?.type === 'ping' && Number.isSafeInteger(message.t) && message.t >= 0) send(ws, { type: 'pong', marker: MARKER, room: room.code, t: message.t });
     } catch {
       send(ws, { type: 'error', marker: MARKER, room: room.code, code: 'invalid_message' });
@@ -501,7 +569,7 @@ setInterval(() => {
     const hasSockets = room.connectedSeats().length > 0 || room.observers.size > 0;
     if (!hasSockets && now - room.lastActivity > ROOM_IDLE_MS) rooms.delete(code);
   }
-}, 1000 / HOUSEKEEPING_HZ).unref();
+}, 1000 / TICK_HZ).unref();
 
 httpServer.listen(PORT, HOST, () => {
   console.log(JSON.stringify({ marker: MARKER, status: 'listening', host: HOST, port: httpServer.address().port, staticRoot: STATIC_ROOT }));

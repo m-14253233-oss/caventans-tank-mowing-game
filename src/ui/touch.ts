@@ -1,58 +1,89 @@
 import type { Input } from '../engine/input'
 
 /**
- * On-screen touch control: one floating stick that appears wherever the thumb lands on the arena.
- * Enabled automatically on the first touch.
+ * 手机触控：左下角固定摇杆控制油门与转向，右下角三个按钮分别开火、冲刺、技能。
+ * 第一次触摸屏幕后自动切换到触控提示。
  */
 export class TouchControls {
   private stickId: number | null = null
-  private origin = { x: 0, y: 0 }
-  private readonly stick: HTMLElement
   private readonly knob: HTMLElement
+  private readonly zone: HTMLElement
+  private readonly radius = 52
 
   constructor(root: HTMLElement, private readonly input: Input, private readonly active: () => boolean) {
-    const layer = root.querySelector<HTMLElement>('.touch')!
-    this.stick = layer.querySelector('.touch-stick')!
-    this.knob = this.stick.querySelector('i')!
-    const radius = 56
-
+    this.zone = root.querySelector<HTMLElement>('.stick-zone')!
+    this.knob = this.zone.querySelector<HTMLElement>('.stick-knob')!
     const enable = () => document.body.classList.add('has-touch')
     if (matchMedia('(pointer: coarse)').matches) enable()
     window.addEventListener('touchstart', enable, { once: true, passive: true })
-    // Any touch switches hints/prompts to touch, even taps on menu buttons.
     window.addEventListener('pointerdown', e => {
-      if (e.pointerType === 'touch') this.input.method = 'touch'
+      if (e.pointerType === 'touch') {
+        this.input.method = 'touch'
+        enable()
+      }
     }, { capture: true })
 
-    const canvas = document.querySelector<HTMLCanvasElement>('#game')!
-    canvas.addEventListener('pointerdown', e => {
-      if (e.pointerType !== 'touch' || !this.active() || this.stickId !== null) return
+    const center = () => {
+      const rect = this.zone.getBoundingClientRect()
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+    }
+    this.zone.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'mouse' && !this.active()) return
+      if (this.stickId !== null) return
+      e.preventDefault()
       this.stickId = e.pointerId
-      this.origin = { x: e.clientX, y: e.clientY }
-      this.stick.style.left = `${e.clientX}px`
-      this.stick.style.top = `${e.clientY}px`
-      this.stick.classList.add('is-active')
+      this.zone.classList.add('is-active')
+      this.zone.setPointerCapture?.(e.pointerId)
+      this.track(e)
     })
-    window.addEventListener('pointermove', e => {
+    this.zone.addEventListener('pointermove', e => {
       if (e.pointerId !== this.stickId) return
-      let dx = e.clientX - this.origin.x
-      let dy = e.clientY - this.origin.y
-      const len = Math.hypot(dx, dy)
-      if (len > radius) {
-        dx = (dx / len) * radius
-        dy = (dy / len) * radius
-      }
-      this.knob.style.transform = `translate(${dx}px, ${dy}px)`
-      this.input.setTouchMove(dx / radius, -dy / radius)
+      e.preventDefault()
+      this.track(e)
     })
     const end = (e: PointerEvent) => {
       if (e.pointerId !== this.stickId) return
       this.stickId = null
+      this.zone.classList.remove('is-active')
       this.knob.style.transform = ''
-      this.stick.classList.remove('is-active')
       this.input.setTouchMove(0, 0)
     }
-    window.addEventListener('pointerup', end)
-    window.addEventListener('pointercancel', end)
+    this.zone.addEventListener('pointerup', end)
+    this.zone.addEventListener('pointercancel', end)
+    this.zone.addEventListener('pointerleave', end)
+
+    for (const button of root.querySelectorAll<HTMLElement>('.touch-btn[data-touch]')) {
+      const action = button.dataset.touch as 'jump' | 'sprint' | 'interact'
+      const down = (e: PointerEvent) => {
+        e.preventDefault()
+        button.classList.add('is-down')
+        this.input.setTouchButton(action, true)
+      }
+      const up = (e: PointerEvent) => {
+        e.preventDefault()
+        button.classList.remove('is-down')
+        this.input.setTouchButton(action, false)
+      }
+      button.addEventListener('pointerdown', down)
+      button.addEventListener('pointerup', up)
+      button.addEventListener('pointercancel', up)
+      button.addEventListener('pointerleave', up)
+    }
+    void center
+  }
+
+  private track(e: PointerEvent): void {
+    const rect = this.zone.getBoundingClientRect()
+    const cx = rect.left + rect.width / 2
+    const cy = rect.top + rect.height / 2
+    let dx = e.clientX - cx
+    let dy = e.clientY - cy
+    const len = Math.hypot(dx, dy)
+    if (len > this.radius) {
+      dx = (dx / len) * this.radius
+      dy = (dy / len) * this.radius
+    }
+    this.knob.style.transform = `translate(${dx}px, ${dy}px)`
+    this.input.setTouchMove(dx / this.radius, -dy / this.radius)
   }
 }

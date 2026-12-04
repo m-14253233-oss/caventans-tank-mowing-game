@@ -1,4 +1,24 @@
 node_modules/
 dist/
 shots/
+.env.local
 /.manus-webdev/preview-identity.json
+# Assets restored from assets.lock.json
+/assets/audio/bgm.mp3
+/assets/audio/boss.mp3
+/assets/audio/coin.mp3
+/assets/audio/engine.mp3
+/assets/audio/explode.mp3
+/assets/audio/hit.mp3
+/assets/audio/levelup.mp3
+/assets/audio/shoot-cannon.mp3
+/assets/audio/shoot-laser.mp3
+/assets/models/boss-mech.glb
+/assets/reference/boss-mech.png
+# Assets restored from assets.lock.json
+/assets/audio/dash.mp3
+/assets/audio/hurt.mp3
+/assets/audio/ui.mp3
+# Assets restored from assets.lock.json
+/assets/share/favicon.png
+/assets/share/og.png

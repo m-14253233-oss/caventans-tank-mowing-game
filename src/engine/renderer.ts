@@ -3,6 +3,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import type { Quality } from './save'
 
 type Preset = { pixelRatio: number; shadows: boolean; shadowMap: number; bloom: boolean; antialias: boolean }
@@ -31,6 +32,7 @@ export class Renderer {
   private preset: Preset
   private scene?: THREE.Scene
   private camera?: THREE.PerspectiveCamera
+  private env?: THREE.Texture
 
   constructor(readonly canvas: HTMLCanvasElement, quality: Quality) {
     this.preset = QUALITY_PRESETS[quality]
@@ -45,6 +47,17 @@ export class Renderer {
 
   get shadowMapSize(): number {
     return this.preset.shadowMap
+  }
+
+  /** 共享的室内反射环境：车漆与金属件没有它就会显得发黑。 */
+  environment(scene: THREE.Scene): void {
+    if (!this.env) {
+      const pmrem = new THREE.PMREMGenerator(this.gl)
+      this.env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+      pmrem.dispose()
+    }
+    scene.environment = this.env
+    scene.environmentIntensity = 0.6
   }
 
   applyQuality(quality: Quality): void {
