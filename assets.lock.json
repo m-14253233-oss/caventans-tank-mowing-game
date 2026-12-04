@@ -17,6 +17,10 @@
       "name": "战斗音效",
       "order": 20
     },
+    "images": {
+      "name": "Images",
+      "order": 60
+    },
     "ui-feedback": {
       "name": "界面与奖励音效",
       "order": 30
@@ -108,6 +112,20 @@
       "assetType": "audio",
       "groupId": "ui-feedback"
     },
+    "assets/images/home-racetrack.jpg": {
+      "path": "/manus-storage/public/game/sha256/f23849562e8bbd63c1d88094a4a7fb8c2690ababe7da0e928d00e1be8d7cf806.jpg",
+      "sha256": "sha256:f23849562e8bbd63c1d88094a4a7fb8c2690ababe7da0e928d00e1be8d7cf806",
+      "size": 243374,
+      "assetType": "image",
+      "groupId": "images"
+    },
+    "assets/images/home-racetrack.png": {
+      "path": "/manus-storage/public/game/sha256/5a905b74944f6e17b88200b1596f3769f627b0b87d310d889a5a86d45d54726f.png",
+      "sha256": "sha256:5a905b74944f6e17b88200b1596f3769f627b0b87d310d889a5a86d45d54726f",
+      "size": 5164350,
+      "assetType": "image",
+      "groupId": "images"
+    },
     "assets/models/boss-mech.glb": {
       "path": "/manus-storage/public/game/sha256/ebc458d04be388914baa3a1d63bbc067bf41e0cbf4897c57d602ab5f7ac78c98.glb",
       "sha256": "sha256:ebc458d04be388914baa3a1d63bbc067bf41e0cbf4897c57d602ab5f7ac78c98",
@@ -130,9 +148,9 @@
       "groupId": "brand"
     },
     "assets/share/og.png": {
-      "path": "/manus-storage/public/game/sha256/00e3d3afa025f40e52c47005e4cf4e13142cba191da8c8b1af4faade1b711eac.png",
-      "sha256": "sha256:00e3d3afa025f40e52c47005e4cf4e13142cba191da8c8b1af4faade1b711eac",
-      "size": 1411315,
+      "path": "/manus-storage/public/game/sha256/aac9a223b2e5f26289174423d7d7af6ba32daf22dc6453f2bde7aaa0735e563a.png",
+      "sha256": "sha256:aac9a223b2e5f26289174423d7d7af6ba32daf22dc6453f2bde7aaa0735e563a",
+      "size": 1405268,
       "assetType": "image",
       "groupId": "brand"
     }

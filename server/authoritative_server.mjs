@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 《霓虹战车：猎杀时刻》联机合作服务。
+ * 《战车割草大作战》联机合作服务。
  * 服务器拥有房间、座位、怪物、伤害、击杀、金币与波次；客户端拥有自己的战车移动与射击表现，
  * 只上报姿态和开火意图，命中与收益由服务器裁决。
  */
@@ -38,11 +38,12 @@ const LEVELS = {
   'lava-core': { name: '熔岩核心', waves: 6, boss: true },
 };
 const MONSTERS = {
-  crawler: { hp: 34, speed: 4.2, damage: 6, radius: 0.9, reward: 12, interval: 1500 },
-  spitter: { hp: 58, speed: 2.7, damage: 8, radius: 1.0, reward: 20, range: 16, interval: 2400 },
-  brute: { hp: 210, speed: 2.3, damage: 16, radius: 1.8, reward: 55, interval: 1600 },
-  drone: { hp: 46, speed: 5.0, damage: 7, radius: 1.0, reward: 18, range: 13, interval: 2000 },
-  boss: { hp: 2600, speed: 2.2, damage: 22, radius: 3.4, reward: 600, range: 26, interval: 1600 },
+  'helmet-mushroom': { hp: 34, speed: 4.6, damage: 7, radius: 0.85, reward: 12, interval: 1300 },
+  'worker-purple': { hp: 58, speed: 2.7, damage: 9, radius: 1.0, reward: 20, range: 18, interval: 2200 },
+  'yellow-dudu': { hp: 210, speed: 2.3, damage: 18, radius: 1.7, reward: 55, interval: 1600 },
+  'blue-spiral': { hp: 46, speed: 5.4, damage: 8, radius: 0.9, reward: 18, range: 14, interval: 1800 },
+  'red-spike': { hp: 92, speed: 6.3, damage: 12, radius: 1.15, reward: 32, interval: 1100 },
+  'micro-overlord': { hp: 2600, speed: 2.2, damage: 26, radius: 3.4, reward: 600, range: 30, interval: 1400 },
 };
 const WEAPONS = {
   cannon: { damage: 9, rate: 7 }, laser: { damage: 6, rate: 12 }, plasma: { damage: 26, rate: 2.2 },
@@ -215,12 +216,12 @@ class Room {
     const count = Math.round((2 + wave * 2) * scale);
     const bossWave = wave >= this.waveTotal;
     for (let i = 0; i < count; i += 1) {
-      const kinds = wave >= 3 ? ['crawler', 'crawler', 'spitter', 'drone', 'brute'] : ['crawler', 'crawler', 'crawler', 'spitter', 'drone'];
+      const kinds = wave >= 3 ? ['helmet-mushroom', 'red-spike', 'worker-purple', 'blue-spiral', 'yellow-dudu'] : ['helmet-mushroom', 'helmet-mushroom', 'helmet-mushroom', 'worker-purple', 'blue-spiral'];
       this.spawnMonster(kinds[Math.floor(Math.random() * kinds.length)]);
     }
     if (bossWave && !this.bossSpawned) {
       this.bossSpawned = true;
-      this.spawnMonster('boss');
+      this.spawnMonster('micro-overlord');
     }
     this.broadcastMonsters(true);
   }
@@ -294,7 +295,7 @@ class Room {
     best.alive = false;
     this.monsters.delete(best.id);
     seat.kills += 1;
-    const coins = Math.round(MONSTERS[best.kind].reward * (best.kind === 'boss' ? 1 : 0.8));
+    const coins = Math.round(MONSTERS[best.kind].reward * (best.kind === 'micro-overlord' ? 1 : 0.8));
     seat.coins += coins;
     this.emitEvent({ kind: 'kill', x: best.x, z: best.z, seat: side, coins, monster: best.kind });
     this.broadcastMonsters(true);

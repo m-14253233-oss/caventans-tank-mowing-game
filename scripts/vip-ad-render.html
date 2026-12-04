@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280,height=720,initial-scale=1">
+<style>
+@font-face { font-family: GameCJK; src: url('/font-regular.woff2') format('woff2'); font-weight: 400; }
+@font-face { font-family: GameCJK; src: url('/font-bold.ttf') format('truetype'); font-weight: 700 900; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; width: 1280px; height: 720px; overflow: hidden; background: #050816; }
+canvas { display:block; width:1280px; height:720px; }
+</style>
+</head>
+<body>
+<canvas id="frame" width="1280" height="720"></canvas>
+<script>
+const W=1280,H=720,canvas=document.querySelector('#frame'),ctx=canvas.getContext('2d');
+const bg=new Image(); bg.src='/vip-ad-background.png';
+const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+const ease=v=>{v=clamp(v);return v*v*(3-2*v)};
+const mix=(a,b,t)=>a+(b-a)*t;
+const text=(s,x,y,size,color='#fff',weight=700,align='left',maxWidth=600)=>{
+  ctx.save();ctx.font=`${weight} ${size}px GameCJK, sans-serif`;ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillStyle=color;ctx.shadowColor=color;ctx.shadowBlur=14;ctx.fillText(s,x,y,maxWidth);ctx.restore();
+};
+const rounded=(x,y,w,h,r,fill,stroke=null,lw=1)=>{
+  ctx.save();ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.lineWidth=lw;ctx.strokeStyle=stroke;ctx.stroke();}ctx.restore();
+};
+function bgFrame(t){
+  const scene=Math.min(4,Math.floor(t/3));
+  const phase=(t%3)/3;
+  const zoom=1.035+0.055*ease(phase)+0.012*Math.sin(t*1.5);
+  const sx=-14+scene*13+Math.sin(t*.55)*16;
+  const sy=-5+Math.cos(t*.45)*9;
+  ctx.save();ctx.translate(W/2,H/2);ctx.scale(zoom,zoom);ctx.translate(-W/2+sx,-H/2+sy);ctx.drawImage(bg,0,0,W,H);ctx.restore();
+  const wash=ctx.createLinearGradient(0,0,W,0);wash.addColorStop(0,'rgba(3,6,18,.12)');wash.addColorStop(.48,'rgba(3,6,18,.28)');wash.addColorStop(.60,'rgba(4,8,22,.82)');wash.addColorStop(1,'rgba(4,7,18,.97)');ctx.fillStyle=wash;ctx.fillRect(0,0,W,H);
+  const top=ctx.createLinearGradient(0,0,0,H);top.addColorStop(0,'rgba(4,8,20,.08)');top.addColorStop(.64,'rgba(4,8,20,.0)');top.addColorStop(1,'rgba(3,5,16,.72)');ctx.fillStyle=top;ctx.fillRect(0,0,W,H);
+  return {scene,phase};
+}
+function particles(t, count=36){
+  for(let i=0;i<count;i++){
+    const x=(i*179+Math.sin(t*.7+i)*42+t*(18+(i%4)*7))%W;
+    const y=(i*83+Math.cos(t*.5+i*2)*46+H)%H;
+    const r=1.1+(i%4)*.65;
+    ctx.globalAlpha=.22+.45*(.5+.5*Math.sin(t*2+i));
+    ctx.fillStyle=i%3===0?'#ffd35c':i%2===0?'#4dffd2':'#d079ff';
+    ctx.shadowColor=ctx.fillStyle;ctx.shadowBlur=12;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+  }
+  ctx.globalAlpha=1;ctx.shadowBlur=0;
+}
+function panel(t){
+  const entry=ease(clamp((t%3)/.24));
+  const x=mix(1420,742,entry);
+  ctx.save();
+  const g=ctx.createLinearGradient(700,0,1280,0);g.addColorStop(0,'rgba(8,14,32,.26)');g.addColorStop(.18,'rgba(7,12,29,.88)');g.addColorStop(1,'rgba(5,8,20,.94)');ctx.fillStyle=g;ctx.fillRect(690,0,590,H);
+  ctx.strokeStyle='rgba(77,255,210,.42)';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(710,80);ctx.lineTo(710,640);ctx.stroke();
+  ctx.translate(x-742,0);
+  ctx.restore();
+  return x-742;
+}
+function badge(x,y,w,label,color='#4dffd2',alpha=1){
+  ctx.save();ctx.globalAlpha=alpha;rounded(x,y,w,42,21,'rgba(9,18,38,.82)',`${color}88`,1.2);
+  ctx.fillStyle=color;ctx.shadowColor=color;ctx.shadowBlur=12;ctx.beginPath();ctx.arc(x+20,y+21,5,0,Math.PI*2);ctx.fill();
+  text(label,x+38,y+22,17,'#eaf7ff',700,'left',w-48);ctx.restore();
+}
+function coin(x,y,r,t){
+  ctx.save();const pulse=1+.035*Math.sin(t*8);ctx.translate(x,y);ctx.rotate(Math.sin(t*1.7)*.08);ctx.scale(pulse,1);
+  const g=ctx.createRadialGradient(-r*.3,-r*.4,2,0,0,r*1.3);g.addColorStop(0,'#fff4ad');g.addColorStop(.38,'#ffd35c');g.addColorStop(1,'#bc6b18');
+  ctx.shadowColor='#ffcf45';ctx.shadowBlur=30;ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fillStyle=g;ctx.fill();ctx.lineWidth=5;ctx.strokeStyle='#fff0a0';ctx.stroke();
+  ctx.shadowBlur=0;ctx.fillStyle='#704500';ctx.font='700 48px GameCJK,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('金',0,1);ctx.restore();
+}
+function sceneCopy(scene,phase,t){
+  const baseX=782,alpha=ease(clamp(phase*5));
+  const col='#f5f8ff';
+  if(scene===0){
+    text('NEON GARAGE  /  VIP SPECIAL',baseX,175,16,'#4dffd2',700,'left',470);
+    text('购买 VIP',baseX,270,54,col,700,'left',470);
+    text('开启更多新玩法',baseX,342,37,'#ffd35c',700,'left',460);
+    rounded(baseX,410,300,2,1,'rgba(77,255,210,.7)');
+    text('专属战车改装 · 每日签到 +300 金币',baseX,454,19,'#dceaff',400,'left',440);
+    badge(baseX,504,205,'尊享 30 天会员','#b980ff');
+  } else if(scene===1){
+    text('CUSTOM YOUR RIDE',baseX,166,15,'#4dffd2',700,'left',450);
+    text('改出你的风格',baseX,238,42,col,700,'left',460);
+    text('珍藏配色与专属部件，一键搭配',baseX,294,19,'#b8c7dd',400,'left',460);
+    const a=ease(clamp((phase-.04)*5)),b=ease(clamp((phase-.28)*5)),c=ease(clamp((phase-.52)*5));
+    badge(baseX,354,198,'珍藏涂装','#ff68c9',a);badge(baseX+220,354,205,'能量底盘灯','#4dffd2',b);badge(baseX,414,212,'一键整车套装','#ffd35c',c);
+    ctx.save();ctx.globalAlpha=.6+.4*Math.sin(t*5);text('每一辆，都由你定义',baseX,512,18,'#eaf7ff',700,'left',420);ctx.restore();
+  } else if(scene===2){
+    text('READY FOR THE HUNT',baseX,168,15,'#4dffd2',700,'left',450);
+    text('改装出击',baseX,248,46,col,700,'left',450);
+    text('带上你的专属战车，开进怪潮',baseX,305,20,'#b8c7dd',400,'left',460);
+    ctx.save();const r=64+Math.sin(t*5)*9;const g=ctx.createRadialGradient(baseX+82,438,4,baseX+82,438,r*1.7);g.addColorStop(0,'rgba(77,255,210,.55)');g.addColorStop(1,'rgba(77,255,210,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(baseX+82,438,r*1.7,0,Math.PI*2);ctx.fill();ctx.strokeStyle='rgba(77,255,210,.7)';ctx.lineWidth=3;ctx.beginPath();ctx.arc(baseX+82,438,r,0,Math.PI*2);ctx.stroke();
+    for(let i=0;i<7;i++){const a=t*1.3+i*Math.PI*2/7;const px=baseX+82+Math.cos(a)*(100+8*Math.sin(t*3+i));const py=438+Math.sin(a)*62;text(['🪖','🟡','🌀','🔥'][i%4],px,py,20,'#fff',400,'center',30);}ctx.restore();
+    badge(baseX+184,403,220,'专属战车改装','#4dffd2');text('涂装 · 灯效 · 整车套装',baseX+184,469,16,'#dceaff',400,'left',260);
+  } else if(scene===3){
+    text('VIP DAILY REWARD',baseX,171,15,'#ffd35c',700,'left',450);
+    text('每日签到',baseX,240,40,col,700,'left',450);
+    const grow=ease(clamp(phase*1.7));coin(baseX+73,380,55+10*Math.sin(t*3),t);
+    text(`+${Math.round(300*grow)}`,baseX+158,374,58,'#ffd35c',700,'left',300);text('金币',baseX+160,431,20,'#ffe9a8',700,'left',160);
+    text('VIP 每日可领一次，开通当天即到账',baseX,500,17,'#dceaff',400,'left',450);
+  } else {
+    text('YOUR NEXT RUN STARTS HERE',baseX,169,15,'#4dffd2',700,'left',470);
+    text('立即开通 VIP',baseX,246,43,col,700,'left',465);
+    text('改装战车 · 每日签到 +300 金币',baseX,302,22,'#ffd35c',700,'left',465);
+    const pulse=1+.014*Math.sin(t*6);ctx.save();ctx.translate(baseX+137,405);ctx.scale(pulse,pulse);rounded(-138,-30,276,60,30,'linear-gradient(90deg,#ffc943,#ff8b36)');const g=ctx.createLinearGradient(-138,-30,138,30);g.addColorStop(0,'#ffd35c');g.addColorStop(1,'#ff8e36');rounded(-138,-30,276,60,30,g,'rgba(255,246,194,.9)',1.5);ctx.shadowColor='#ffb431';ctx.shadowBlur=24;text('开通月卡 · 模拟',0,1,20,'#201226',700,'center',260);ctx.restore();
+    text('演示版本：不会产生真实扣费',baseX,489,15,'#98a9c3',400,'left',440);
+  }
+  // Text-specific entrance, held fully legible before its beat cuts.
+  ctx.save();ctx.globalAlpha=alpha;ctx.restore();
+}
+function renderAt(t){
+  const {scene}=bgFrame(t);particles(t,30);
+  const dx=panel(t);ctx.save();ctx.translate(dx,0);sceneCopy(scene,(t%3)/3,t);ctx.restore();
+  // Fine scanlines and a fast cyan light sweep add controlled motion, not visual clutter.
+  ctx.save();ctx.globalAlpha=.07;ctx.fillStyle='#9defff';for(let y=0;y<H;y+=4)ctx.fillRect(0,y,W,1);ctx.restore();
+  const sweep=(t*270)%1500-100;ctx.save();const sg=ctx.createLinearGradient(sweep-90,0,sweep+90,0);sg.addColorStop(0,'rgba(77,255,210,0)');sg.addColorStop(.5,'rgba(77,255,210,.12)');sg.addColorStop(1,'rgba(77,255,210,0)');ctx.fillStyle=sg;ctx.fillRect(sweep-90,0,180,H);ctx.restore();
+  // Branded footer stays inside a safe lower margin.
+  ctx.save();ctx.fillStyle='rgba(4,8,18,.72)';ctx.fillRect(0,666,W,54);text('战车割草大作战',42,693,15,'#dceaff',700,'left',250);text('VIP 专属推广 · 每日签到 +300 金币',W-42,693,14,'#b9c8de',400,'right',480);ctx.restore();
+}
+window.renderAt=renderAt;
+window.ready=(async()=>{await bg.decode();await document.fonts.ready;renderAt(0);return true})();
+</script>
+</body>
+</html>

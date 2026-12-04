@@ -17,8 +17,9 @@ describe('protocol', () => {
   it('accepts valid room, welcome, monsters and events', () => {
     expect(decode(welcome(), 'ROOM1', -1, -1)?.type).toBe('welcome')
     expect(decode(room(), 'ROOM1', 2, -1)?.type).toBe('room')
-    expect(decode(JSON.stringify({ type: 'monsters', marker: BUILD, room: 'ROOM1', seq: 4, list: [{ id: 1, kind: 'crawler', x: 1, z: 2, hp: 10, max_hp: 10, heading: 0.5 }] }), 'ROOM1', -1, 3)?.type).toBe('monsters')
-    expect(decode(JSON.stringify({ type: 'event', marker: BUILD, room: 'ROOM1', seq: 1, kind: 'kill', seat: 'p1', x: 1, z: 1, monster: 'crawler', coins: 12 }), 'ROOM1', -1, -1)?.type).toBe('event')
+    expect(decode(JSON.stringify({ type: 'monsters', marker: BUILD, room: 'ROOM1', seq: 4, list: [{ id: 1, kind: 'helmet-mushroom', x: 1, z: 2, hp: 10, max_hp: 10, heading: 0.5 }] }), 'ROOM1', -1, 3)?.type).toBe('monsters')
+    expect(decode(JSON.stringify({ type: 'event', marker: BUILD, room: 'ROOM1', seq: 1, kind: 'kill', seat: 'p1', x: 1, z: 1, monster: 'helmet-mushroom', coins: 12 }), 'ROOM1', -1, -1)?.type).toBe('event')
+    expect(decode(JSON.stringify({ type: 'monsters', marker: BUILD, room: 'ROOM1', seq: 5, list: [{ id: 2, kind: 'micro-overlord', x: 0, z: 0, hp: 999, max_hp: 999, heading: 0 }] }), 'ROOM1', -1, 4)?.type).toBe('monsters')
   })
 
   it('rejects foreign builds, rooms, malformed fields and stale sequences', () => {
@@ -27,6 +28,7 @@ describe('protocol', () => {
     expect(decode(room({ phase: 'paused' }), 'ROOM1', -1, -1)).toBeNull()
     expect(decode(room({ seats: { p1: seat({ hp: -1 }), p2: seat(), p3: seat(), p4: seat() } }), 'ROOM1', -1, -1)).toBeNull()
     expect(decode(room(), 'ROOM1', 3, -1)).toBeNull()
+    expect(decode(JSON.stringify({ type: 'monsters', marker: BUILD, room: 'ROOM1', seq: 4, list: [{ id: 1, kind: 'crawler', x: 1, z: 2, hp: 10, max_hp: 10, heading: 0.5 }] }), 'ROOM1', -1, -1)).toBeNull()
     expect(decode('{bad json', 'ROOM1', -1, -1)).toBeNull()
   })
 

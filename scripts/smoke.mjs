@@ -44,6 +44,14 @@ try {
   const coins = await page.locator('.topbar .coin-chip b').innerText()
   if (!coins.trim()) await fail('coin balance is empty on the title screen')
 
+  await page.click('.screen-title [data-action="go"][data-id="bestiary"]')
+  await waitScreen(page, 'bestiary')
+  const monsters = await page.locator('.monster-card').count()
+  if (monsters !== 6) await fail(`expected 6 monsters in the bestiary, got ${monsters}`)
+  await page.screenshot({ path: `${out}/02-bestiary.png` })
+  await page.click('.screen-bestiary [data-action="go"][data-id="title"]')
+  await waitScreen(page, 'title')
+
   await page.click('[data-action="go"][data-id="garage"]')
   await waitScreen(page, 'garage')
   await page.waitForTimeout(900)
@@ -73,7 +81,7 @@ try {
   await page.waitForTimeout(300)
   await page.click('[data-action="quit"]')
   await waitScreen(page, 'garage')
-  await page.click('[data-action="go"][data-id="title"]')
+  await page.click('.screen-garage [data-action="go"][data-id="title"]')
   await page.close()
 
   // ─── 联机 ────────────────────────────────────────────────────────────────

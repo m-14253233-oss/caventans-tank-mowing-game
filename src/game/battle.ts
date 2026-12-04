@@ -234,7 +234,7 @@ export class Battle {
         monster = this.spawnMonster(data.kind, data.x, data.z, data.id, data.maxHp)
         monster.hp = data.hp
         monster.maxHp = data.maxHp
-        if (data.kind === 'boss') this.onBossSpawn()
+        if (data.kind === 'micro-overlord') this.onBossSpawn()
       }
       monster.x = data.x
       monster.z = data.z
@@ -295,7 +295,7 @@ export class Battle {
       this.audio.play('hit')
     } else if (event.kind === 'kill') {
       const at = new THREE.Vector3(event.x ?? 0, 1, event.z ?? 0)
-      this.fx.burst(at, MONSTERS[event.monster ?? 'crawler'].color, 26, 8)
+      this.fx.burst(at, MONSTERS[event.monster ?? 'helmet-mushroom'].color, 26, 8)
       this.audio.play('explode')
       if (event.seat === this.ownSeat) {
         // 只有击杀者本人把金币写进本地存档。
@@ -308,8 +308,8 @@ export class Battle {
         this.comboTimer = 3
         this.bestCombo = Math.max(this.bestCombo, this.combo)
         this.hooks.onCombo(this.combo)
-        if (event.monster === 'boss') this.bossKills += 1
-        this.hooks.onKill(event.monster ?? 'crawler', this.combo)
+        if (event.monster === 'micro-overlord') this.bossKills += 1
+        this.hooks.onKill(event.monster ?? 'helmet-mushroom', this.combo)
       }
     } else if (event.kind === 'enemy' && event.x !== undefined && event.z !== undefined) {
       this.fx.burst(new THREE.Vector3(event.x, 0.6, event.z), '#ff3d6e', 10, 5)
@@ -459,6 +459,7 @@ export class Battle {
     this.car.root.position.y = Math.sin(this.time * 12) * 0.02
     this.car.root.rotation.z = THREE.MathUtils.lerp(this.car.root.rotation.z, -this.input.x * 0.06, 0.1)
     for (const wheel of this.car.wheels) wheel.rotation.x += this.speed * dt * 2.2
+    this.car.updateVfx(dt, this.speed, Math.max(0, this.input.y))
 
     // 炮塔朝向瞄准点
     const aim = this.input.aim
@@ -483,6 +484,7 @@ export class Battle {
       view.model.root.rotation.y = view.heading
       view.label.position.set(view.model.root.position.x, 3.4, view.model.root.position.z)
       for (const wheel of view.model.wheels) wheel.rotation.x += dt * 6
+      view.model.updateVfx(dt, 5, 0.45)
     }
     for (const monster of this.monsters.values()) {
       monster.view.update(dt, monster.x, monster.z, monster.heading, 0)
@@ -719,12 +721,12 @@ export class Battle {
 
   private spawnMonster(kind: MonsterKind, x: number, z: number, id = this.nextId++, maxHp?: number): Monster {
     const def = MONSTERS[kind]
-    const model = kind === 'boss' && this.bossModel ? cloneModel(this.bossModel) : undefined
+    const model = kind === 'micro-overlord' && this.bossModel ? cloneModel(this.bossModel) : undefined
     const view = new MonsterView(kind, model)
     view.root.position.set(x, 0, z)
     this.scene.add(view.root)
     const hp = maxHp ?? def.hp
-    const monster: Monster = { id, kind, view, x, z, hp, maxHp: hp, heading: 0, attackAt: 0, stunUntil: 0, boss: kind === 'boss' }
+    const monster: Monster = { id, kind, view, x, z, hp, maxHp: hp, heading: 0, attackAt: 0, stunUntil: 0, boss: kind === 'micro-overlord' }
     this.monsters.set(id, monster)
     return monster
   }
@@ -751,16 +753,16 @@ export class Battle {
       const dist = Math.hypot(dx, dz)
       monster.heading = Math.atan2(dx, dz)
       if (now < monster.stunUntil) continue
-      const range = monster.kind === 'spitter' || monster.kind === 'drone' ? 13 : monster.kind === 'boss' ? 16 : 1.9 + def.radius
+      const range = monster.kind === 'worker-purple' || monster.kind === 'blue-spiral' ? 13 : monster.kind === 'micro-overlord' ? 16 : 1.9 + def.radius
       if (dist > range) {
         const speed = def.speed * (monster.boss ? 1 : 1)
         monster.x += (dx / Math.max(0.001, dist)) * speed * dt
         monster.z += (dz / Math.max(0.001, dist)) * speed * dt
       }
-      const attackRange = monster.kind === 'crawler' || monster.kind === 'brute' ? 1.9 + def.radius : range + 1.5
+      const attackRange = monster.kind === 'helmet-mushroom' || monster.kind === 'yellow-dudu' || monster.kind === 'red-spike' ? 1.9 + def.radius : range + 1.5
       if (dist <= attackRange && now >= monster.attackAt) {
-        monster.attackAt = now + (monster.kind === 'boss' ? 1400 : monster.kind === 'brute' ? 1600 : 1300)
-        if (monster.kind === 'spitter' || monster.kind === 'drone' || monster.kind === 'boss') {
+        monster.attackAt = now + (monster.kind === 'micro-overlord' ? 1400 : monster.kind === 'yellow-dudu' ? 1600 : 1300)
+        if (monster.kind === 'worker-purple' || monster.kind === 'blue-spiral' || monster.kind === 'micro-overlord') {
           this.enemyShot(monster)
         } else {
           this.hurtPlayer(def.damage)
@@ -785,11 +787,11 @@ export class Battle {
     for (const spawn of wave.spawns) {
       for (let i = 0; i < spawn.count; i += 1) {
         const angle = Math.random() * Math.PI * 2
-        const radius = 26 + Math.random() * 12
+        const radius = this.field.bounds * (0.62 + Math.random() * 0.28)
         const x = Math.cos(angle) * radius
         const z = Math.sin(angle) * radius
         const monster = this.spawnMonster(spawn.kind, x, z)
-        if (spawn.kind === 'boss') {
+        if (spawn.kind === 'micro-overlord') {
           this.onBossSpawn()
           monster.view.setHealth(1)
         }
@@ -806,15 +808,15 @@ export class Battle {
   }
 
   private enemyShot(monster: Monster): void {
-    const color = monster.kind === 'drone' ? '#5ad2ff' : monster.kind === 'boss' ? '#ff3df0' : '#a6ff4d'
-    const count = monster.kind === 'boss' ? 5 : 1
+    const color = monster.kind === 'blue-spiral' ? '#5ad2ff' : monster.kind === 'micro-overlord' ? '#ff3df0' : '#a6ff4d'
+    const count = monster.kind === 'micro-overlord' ? 5 : 1
     for (let i = 0; i < count; i += 1) {
       const angle = Math.atan2(this.pos.x - monster.x, this.pos.z - monster.z) + (i - (count - 1) / 2) * 0.18
       const mesh = new THREE.Mesh(BULLET_GEO, bulletMaterial(color))
-      mesh.scale.setScalar(monster.kind === 'boss' ? 0.42 : 0.24)
+      mesh.scale.setScalar(monster.kind === 'micro-overlord' ? 0.42 : 0.24)
       mesh.position.set(monster.x, 1.2, monster.z)
       this.scene.add(mesh)
-      const speed = monster.kind === 'boss' ? 26 : 18
+      const speed = monster.kind === 'micro-overlord' ? 26 : 18
       this.bullets.push({
         mesh, pos: mesh.position.clone(), vel: new THREE.Vector3(Math.sin(angle) * speed, 0, Math.cos(angle) * speed),
         life: 3, damage: 0, splash: 0, pierce: 0, homing: false, chain: 0, radius: 0.3, color, hit: new Set(),

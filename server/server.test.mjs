@@ -157,7 +157,7 @@ test('shooting kills monsters, awards coins and updates the leaderboard', { time
     p1.send({ type: 'start' });
     await p1.wait(live);
     const first = await p1.wait(monstersOf);
-    const target = first.list.find(monster => monster.kind === 'crawler' || monster.kind === 'drone' || monster.kind === 'spitter');
+    const target = first.list.find(monster => monster.kind === 'helmet-mushroom' || monster.kind === 'blue-spiral' || monster.kind === 'worker-purple');
     assert.ok(target, 'expected a light monster');
 
     const len = Math.hypot(target.x, target.z) || 1;

@@ -1,11 +1,11 @@
 import type { Audio } from '../engine/audio'
-import { defaultCustomization, type Customization, type SaveData, type SaveStore } from '../engine/save'
+import { defaultCustomization, todayKey, type Customization, type SaveData, type SaveStore } from '../engine/save'
 import { carById, carStats, CARS, RARITY_INFO, SKILLS, upgradeCost, upgradesFor, WEAPONS, type CarDef } from '../game/cars'
 import { formatCoins, formatTime, isVip, missionClaimed, missionProgress, MISSIONS, MONTHLY, PACKS, type Pack } from '../game/economy'
-import { LEVELS, levelById } from '../game/levels'
+import { LEVELS, levelById, MONSTERS } from '../game/levels'
 import { sanitizeName, sanitizeRoom, type Role, type RoomState, SEATS, type Seat } from '../net/protocol'
 
-export type Screen = 'boot' | 'title' | 'garage' | 'levels' | 'missions' | 'shop' | 'online' | 'hud' | 'settings'
+export type Screen = 'boot' | 'title' | 'garage' | 'levels' | 'missions' | 'shop' | 'online' | 'bestiary' | 'hud' | 'settings'
 
 export type OnlineView = {
   status: 'idle' | 'connecting' | 'lobby' | 'error' | 'unavailable' | 'reconnecting'
@@ -47,6 +47,7 @@ export type UiActions = {
   claimMission(id: string): void
   buyPack(pack: Pack): void
   buyMonthly(): void
+  claimVipDaily(): void
   watchAd(): void
   createRoom(): void
   joinRoom(code: string): void
@@ -64,6 +65,13 @@ export type UiActions = {
 
 const PAINTS = ['#ff5c78', '#ffb020', '#4dffd2', '#7ef9ff', '#ff3df0', '#8a2bff', '#f5f7ff', '#2a2f42']
 const NEONS = ['#4dffd2', '#ff3df0', '#ffd35c', '#ff3d3d', '#7ef9ff', '#b06bff']
+const VIP_PAINTS = ['#f6d37b', '#e5f2ff', '#ff795f', '#8ef0d3', '#bd8bff', '#222b42']
+const VIP_NEONS = ['#ffcf5c', '#ff765e', '#66e8ff', '#b77aff', '#8cffbf']
+const VIP_PRESETS: Array<{ id: string; name: string; paint: string; neon: string; rim: Customization['rim']; roof: Customization['roof']; spoiler: Customization['spoiler']; decal: Customization['decal'] }> = [
+  { id: 'royal-apex', name: '王者金焰', paint: '#f6d37b', neon: '#b77aff', rim: 'blade', roof: 'antenna', spoiler: 'gt', decal: 'stripes' },
+  { id: 'neon-phantom', name: '霓虹幻影', paint: '#222b42', neon: '#66e8ff', rim: 'neon', roof: 'sensor', spoiler: 'wing', decal: 'circuit' },
+  { id: 'sunset-drift', name: '落日漂移', paint: '#ff795f', neon: '#ffcf5c', rim: 'offroad', roof: 'none', spoiler: 'duck', decal: 'flame' },
+]
 const RIMS: Array<{ id: Customization['rim']; name: string }> = [{ id: 'sport', name: '运动轮毂' }, { id: 'offroad', name: '越野轮毂' }, { id: 'blade', name: '刀锋轮毂' }, { id: 'neon', name: '霓虹轮毂' }]
 const ROOFS: Array<{ id: Customization['roof']; name: string }> = [{ id: 'none', name: '无' }, { id: 'rack', name: '行李架' }, { id: 'antenna', name: '通讯天线' }, { id: 'sensor', name: '雷达罩' }]
 const SPOILERS: Array<{ id: Customization['spoiler']; name: string }> = [{ id: 'none', name: '无' }, { id: 'duck', name: '鸭尾' }, { id: 'gt', name: 'GT 尾翼' }, { id: 'wing', name: '大型扰流翼' }]
@@ -112,6 +120,7 @@ export class Ui {
 
   show(screen: Screen): void {
     this.screen = screen
+    document.body.classList.toggle('in-title', screen === 'title')
     for (const el of this.root.querySelectorAll<HTMLElement>('[data-screen]')) {
       el.classList.toggle('is-active', el.dataset.screen === screen)
       el.setAttribute('aria-hidden', String(el.dataset.screen !== screen))
@@ -123,6 +132,7 @@ export class Ui {
     if (screen === 'shop') this.renderShop()
     if (screen === 'levels') this.renderLevels()
     if (screen === 'online') this.renderOnline()
+    if (screen === 'bestiary') this.renderBestiary()
     if (screen === 'settings') this.refreshSettings()
     this.refreshCoins()
   }
@@ -140,7 +150,11 @@ export class Ui {
     const value = formatCoins(this.save.data.coins)
     for (const el of this.root.querySelectorAll<HTMLElement>('[data-coins]')) el.textContent = value
     const vip = this.root.querySelector<HTMLElement>('[data-vip]')
-    if (vip) vip.classList.toggle('is-on', isVip(this.save.data))
+    if (vip) {
+      const active = isVip(this.save.data)
+      vip.classList.toggle('is-on', active)
+      vip.textContent = active ? 'VIP 已开通' : 'VIP 未开通'
+    }
   }
 
   refresh(): void {
@@ -150,6 +164,29 @@ export class Ui {
     if (this.screen === 'shop') this.renderShop()
     if (this.screen === 'levels') this.renderLevels()
     if (this.screen === 'online') this.renderOnline()
+    if (this.screen === 'bestiary') this.renderBestiary()
+  }
+
+  // ─── 怪物图鉴 ────────────────────────────────────────────────────────────
+
+  private renderBestiary(): void {
+    const grid = this.root.querySelector<HTMLElement>('.bestiary-grid')
+    if (!grid) return
+    grid.innerHTML = Object.entries(MONSTERS).map(([id, monster]) => `
+      <article class="monster-card" style="--monster-color:${monster.color}">
+        <div class="monster-art"><span>${monster.icon}</span><small>${id.toUpperCase()}</small></div>
+        <div class="monster-info">
+          <div class="monster-title"><div><span class="monster-kicker">怪物档案</span><h3>${monster.name}</h3></div><span class="monster-role">${monster.role}</span></div>
+          <p class="monster-desc">${monster.description}</p>
+          <div class="monster-behavior"><b>攻击方式</b><span>${monster.behavior}</span></div>
+          <div class="monster-stats">
+            <div><small>生命</small><b>${monster.hp}</b></div>
+            <div><small>速度</small><b>${monster.speed}</b></div>
+            <div><small>伤害</small><b>${monster.damage}</b></div>
+            <div><small>奖励</small><b>${monster.reward}<i> 金币</i></b></div>
+          </div>
+        </div>
+      </article>`).join('')
   }
 
   // ─── 车库 ────────────────────────────────────────────────────────────────
@@ -213,7 +250,8 @@ export class Ui {
   }
 
   private statRow(def: CarDef, level: number, stat: 'speed' | 'attack' | 'armor', label: string, value: string, color: string): string {
-    const cost = upgradeCost(def, level)
+    const baseCost = upgradeCost(def, level)
+    const cost = isVip(this.save.data) ? Math.max(1, Math.round(baseCost * 0.85)) : baseCost
     const maxed = level >= 10
     const affordable = this.save.data.coins >= cost
     const bars = Array.from({ length: 10 }, (_, i) => `<i class="${i < level ? 'on' : ''}" style="--c:${color}"></i>`).join('')
@@ -227,13 +265,17 @@ export class Ui {
   }
 
   private customBar(def: CarDef, custom: Customization): string {
-    const swatches = (items: string[], current: string, field: 'paint' | 'neon') =>
-      items.map(color => `<button class="swatch${color === current ? ' is-on' : ''}" style="--c:${color}" data-action="custom" data-id="${def.id}" data-field="${field}" data-value="${color}" aria-label="${color}"></button>`).join('')
+    const vip = isVip(this.save.data)
+    const swatches = (items: string[], current: string, field: 'paint' | 'neon', premium = false) =>
+      items.map(color => `<button class="swatch${color === current ? ' is-on' : ''}${premium ? ' vip-swatch' : ''}" style="--c:${color}" data-action="custom" data-id="${def.id}" data-field="${field}" data-value="${color}" aria-label="${premium ? 'VIP ' : ''}${color}"></button>`).join('')
     const seg = (items: Array<{ id: string; name: string }>, current: string, field: 'rim' | 'roof' | 'spoiler' | 'decal', label: string) =>
       `<div class="custom-row"><span>${label}</span><div class="seg seg-small">${items.map(item => `<button data-action="custom" data-id="${def.id}" data-field="${field}" data-value="${item.id}" aria-pressed="${item.id === current}">${item.name}</button>`).join('')}</div></div>`
     return `<div class="custom-bar">
       <div class="custom-row"><span>车漆</span><div class="swatches">${swatches(PAINTS, custom.paint, 'paint')}</div></div>
       <div class="custom-row"><span>底盘灯</span><div class="swatches">${swatches(NEONS, custom.neon, 'neon')}</div></div>
+      ${vip
+        ? `<div class="vip-custom-panel"><b>VIP 专属整车改装</b><div class="custom-row"><span>珍藏漆</span><div class="swatches">${swatches(VIP_PAINTS, custom.paint, 'paint', true)}</div></div><div class="custom-row"><span>能量灯</span><div class="swatches">${swatches(VIP_NEONS, custom.neon, 'neon', true)}</div></div><div class="vip-preset-grid">${VIP_PRESETS.map(preset => `<button class="vip-preset" data-action="vip-preset" data-id="${def.id}" data-preset="${preset.id}" style="--preset:${preset.paint}"><i></i><span>${preset.name}</span><small>一键套用</small></button>`).join('')}</div></div>`
+        : `<div class="vip-custom-callout"><div><b>解锁 VIP 专属调校</b><small>珍藏车漆与赛道能量灯效，随心搭配你的战车</small></div><button class="btn btn-small btn-primary" data-action="go" data-id="shop">开通 VIP</button></div>`}
       ${seg(RIMS, custom.rim, 'rim', '轮毂')}
       ${seg(ROOFS, custom.roof, 'roof', '车顶')}
       ${seg(SPOILERS, custom.spoiler, 'spoiler', '尾翼')}
@@ -291,21 +333,25 @@ export class Ui {
     const data = this.save.data
     const grid = this.root.querySelector<HTMLElement>('.shop-grid')!
     const dailyReady = Date.now() - data.dailyGiftAt > 20 * 3600_000
+    const vip = isVip(data)
     grid.innerHTML = PACKS.map(pack => {
       const free = pack.free
-      const disabled = free && !dailyReady
+      const vipPackReady = data.vipPackAt === 0 || Date.now() - data.vipPackAt >= 7 * 86_400_000
+      const unavailable = pack.vip && !vip
+      const disabled = unavailable || (pack.oncePerWeek ? !vipPackReady : free && !dailyReady)
       const total = pack.coins + pack.bonus
-      return `<div class="pack${pack.tag ? ' is-featured' : ''}${free ? ' is-free' : ''}" style="--tag:${free ? '#4dffd2' : pack.id === 'legend' ? '#ff3df0' : '#ffb020'}">
+      const buttonLabel = unavailable ? '仅限 VIP' : pack.oncePerWeek && !vipPackReady ? '冷却中 · 每 7 天一次' : disabled ? '今日已领取' : free ? '免费领取' : pack.price
+      return `<div class="pack${pack.tag ? ' is-featured' : ''}${free ? ' is-free' : ''}${pack.vip ? ' is-vip-pack' : ''}" style="--tag:${pack.vip ? '#ffcf5c' : free ? '#4dffd2' : pack.id === 'legend' ? '#ff3df0' : '#ffb020'}">
         ${pack.tag ? `<span class="pack-tag">${pack.tag}</span>` : ''}
         <div class="pack-art">${free ? '🎁' : pack.id === 'legend' ? '👑' : pack.id === 'mega' ? '📦' : '💎'}</div>
         <b>${pack.name}</b>
         <p>${pack.desc}</p>
         <div class="pack-coins">${ICON.coin}<span>${formatCoins(total)}</span>${pack.bonus ? `<em>+${formatCoins(pack.bonus)} 赠送</em>` : ''}</div>
-        <button class="btn btn-small ${free ? '' : 'btn-primary'}" data-action="buy-pack" data-id="${pack.id}" ${disabled ? 'disabled' : ''}>${disabled ? '今日已领取' : free ? '免费领取' : pack.price}</button>
+        <button class="btn btn-small ${free ? '' : 'btn-primary'}" data-action="buy-pack" data-id="${pack.id}" ${disabled ? 'disabled' : ''}>${buttonLabel}</button>
       </div>`
     }).join('')
     const side = this.root.querySelector<HTMLElement>('.shop-side')!
-    const vip = isVip(data)
+    const vipCheckedToday = data.vipDailyAt > 0 && todayKey(data.vipDailyAt) === todayKey()
     const adReady = Date.now() - data.adAt > 120_000
     side.innerHTML = `
       <div class="side-card vip-card${vip ? ' is-on' : ''}">
@@ -314,6 +360,7 @@ export class Ui {
         <p>${MONTHLY.desc}</p>
         <small>${vip ? `会员有效至 ${new Date(data.vipUntil).toLocaleDateString('zh-CN')}` : '未开通'}</small>
         <button class="btn btn-small btn-primary" data-action="buy-monthly" ${vip ? 'disabled' : ''}>${vip ? '已开通' : `${MONTHLY.price} 订阅`}</button>
+        ${vip ? `<button class="btn btn-small vip-daily-btn" data-action="claim-vip-daily" ${vipCheckedToday ? 'disabled' : ''}>${vipCheckedToday ? '今日已签到' : `每日签到 +${MONTHLY.daily} 金币`}</button>` : ''}
       </div>
       <div class="side-card ad-card">
         <span class="ad-badge">NEON RUSH</span>
@@ -451,6 +498,8 @@ export class Ui {
 
   showResults(result: ResultView): void {
     const stars = Array.from({ length: 3 }, (_, i) => `<i class="${i < result.stars ? 'on' : ''}">${ICON.star}</i>`).join('')
+    const vip = isVip(this.save.data)
+    const vipCheckedToday = this.save.data.vipDailyAt > 0 && todayKey(this.save.data.vipDailyAt) === todayKey()
     this.modal(`<div class="result ${result.victory ? 'is-win' : 'is-lose'}">
       <span class="result-kicker">${result.online ? '联机合作结束' : result.levelName}</span>
       <h2 class="modal-title">${result.victory ? '狩猎完成' : '战车被击毁'}</h2>
@@ -462,6 +511,16 @@ export class Ui {
         <div><b>${formatTime(result.seconds)}</b><span>用时</span></div>
       </div>
       <div class="result-coins">${ICON.coin}<b>+${formatCoins(result.coins)}</b><span>本局金币</span></div>
+      <div class="vip-result-ad${vip ? ' is-member' : ''}">
+        <video class="vip-ad-video" src="/video/vip-ad.mp4" controls autoplay muted loop playsinline preload="auto" aria-label="15 秒 VIP 战车推广广告"></video>
+        <div class="vip-result-copy"><span>${vip ? 'VIP 车手专属补给' : '赛后专属推荐 · VIP'}</span><b>${vip ? '每日签到，补满金币再出发' : '解锁 VIP 专属战车改装'}</b><p>${vip ? `会员每日签到可领取 ${MONTHLY.daily} 金币，记得来车库领取。` : `珍藏涂装、能量灯和整车套装，还有 VIP 专属战车；每日签到可领 ${MONTHLY.daily} 金币。`}</p></div>
+        <div class="vip-result-actions">${vip
+          ? `<button class="btn btn-small btn-primary" data-action="claim-vip-daily" ${vipCheckedToday ? 'disabled' : ''}>${vipCheckedToday ? '今日已签到' : `领取 +${MONTHLY.daily} 金币`}</button>`
+          : `<button class="btn btn-small btn-primary" data-action="buy-monthly">${MONTHLY.price} 开通 VIP · 模拟</button>`}
+          <button class="btn btn-small btn-ghost" data-action="toggle-ad-sound">开启声音</button>
+          <button class="btn btn-small btn-ghost" data-action="dismiss-vip-ad">稍后再说</button></div>
+        <small>${vip ? 'VIP 每日签到限领一次。' : '演示版本：购买不会产生真实扣费。广告自动播放为静音，点“开启声音”可播放音轨。'}</small>
+      </div>
       <nav class="menu menu-row">
         <button class="btn btn-primary" data-action="again">再来一局</button>
         <button class="btn" data-action="quit">返回车库</button>
@@ -489,7 +548,7 @@ export class Ui {
         <div class="purchase-price">${pack.price}</div>
       </div>
       <p class="modal-note">演示版本：不会发起真实支付，也不会扣款。确认后立即到账。</p>
-      <nav class="menu menu-row"><button class="btn btn-primary" data-action="confirm-buy">模拟支付</button><button class="btn" data-action="close-modal">取消</button></nav>`)
+      <nav class="menu menu-row"><button class="btn btn-primary" data-action="confirm-buy">${pack.free ? '确认领取' : '模拟支付'}</button><button class="btn" data-action="close-modal">取消</button></nav>`)
   }
 
   /** 专属激励广告：倒计时结束后领取金币。 */
@@ -531,7 +590,7 @@ export class Ui {
       this.fillRange(input)
     }
     for (const button of this.root.querySelectorAll<HTMLElement>('.toggle')) {
-      const key = button.dataset.setting as 'muted' | 'reducedMotion'
+      const key = button.dataset.setting as 'muted' | 'reducedMotion' | 'touchVibration' | 'touchSfx'
       button.setAttribute('aria-pressed', String(data[key]))
     }
     for (const button of this.root.querySelectorAll<HTMLElement>('.seg[data-setting="quality"] button')) {
@@ -553,7 +612,48 @@ export class Ui {
       case 'select-use': this.actions.useCar(id); this.audio.play('levelup'); this.toast('已设为出战战车', 'good'); break
       case 'unlock-car': this.actions.unlockCar(id); break
       case 'upgrade': this.actions.upgradeCar(id, target.dataset.stat as 'speed' | 'attack' | 'armor'); break
-      case 'custom': this.actions.customize(id, { [target.dataset.field!]: target.dataset.value } as Partial<Customization>); break
+      case 'custom': {
+        const field = target.dataset.field as 'paint' | 'neon' | undefined
+        const value = target.dataset.value ?? ''
+        if (!isVip(this.save.data) && ((field === 'paint' && VIP_PAINTS.includes(value)) || (field === 'neon' && VIP_NEONS.includes(value)))) {
+          this.toast('VIP 专属改装，请先开通会员', 'bad')
+          break
+        }
+        this.actions.customize(id, { [target.dataset.field!]: value } as Partial<Customization>)
+        break
+      }
+      case 'vip-preset': {
+        if (!isVip(this.save.data)) {
+          this.toast('VIP 专属改装，请先开通会员', 'bad')
+          break
+        }
+        const preset = VIP_PRESETS.find(item => item.id === target.dataset.preset)
+        if (preset) {
+          const { id: _presetId, name, ...customization } = preset
+          this.actions.customize(id, customization)
+          this.audio.play('levelup')
+          this.toast(`已应用 VIP 套装：${name}`, 'good')
+        }
+        break
+      }
+      case 'claim-vip-daily': {
+        this.actions.claimVipDaily()
+        if (isVip(this.save.data) && this.save.data.vipDailyAt > 0 && todayKey(this.save.data.vipDailyAt) === todayKey()) {
+          ;(target as HTMLButtonElement).disabled = true
+          target.textContent = `已签到 +${MONTHLY.daily} 金币`
+        }
+        break
+      }
+      case 'toggle-ad-sound': {
+        const video = target.closest('.vip-result-ad')?.querySelector<HTMLVideoElement>('.vip-ad-video')
+        if (video) {
+          video.muted = !video.muted
+          target.textContent = video.muted ? '开启声音' : '静音'
+          if (video.paused) void video.play().catch(() => undefined)
+        }
+        break
+      }
+      case 'dismiss-vip-ad': target.closest('.vip-result-ad')?.remove(); break
       case 'start-level': this.actions.startLevel(id); break
       case 'claim': this.actions.claimMission(id); break
       case 'buy-pack': {
@@ -562,7 +662,20 @@ export class Ui {
         break
       }
       case 'confirm-buy': if (this.pendingPack) this.actions.buyPack(this.pendingPack); this.hideModal(); break
-      case 'buy-monthly': this.actions.buyMonthly(); break
+      case 'buy-monthly': {
+        this.actions.buyMonthly()
+        const promo = target.closest<HTMLElement>('.vip-result-ad')
+        if (promo && isVip(this.save.data)) {
+          promo.classList.add('is-member')
+          const title = promo.querySelector<HTMLElement>('.vip-result-copy b')
+          const copy = promo.querySelector<HTMLElement>('.vip-result-copy p')
+          if (title) title.textContent = 'VIP 已开通，今日签到奖励已到账'
+          if (copy) copy.textContent = `会员每日签到可领取 ${MONTHLY.daily} 金币，并享受全部专属改装权益。`
+          ;(target as HTMLButtonElement).textContent = '已开通 VIP'
+          ;(target as HTMLButtonElement).disabled = true
+        }
+        break
+      }
       case 'watch-ad': this.actions.watchAd(); break
       case 'claim-ad': this.actions.settings({ adAt: Date.now() }); this.audio.play('coin'); this.toast(`获得 ${this.adReward} 金币`, 'good'); this.hideModal(); this.actions.claimAdReward(); break
       case 'pause': this.actions.pause(true); break
@@ -587,7 +700,7 @@ export class Ui {
     if (!target) return
     this.audio.unlock()
     if (target.matches('.toggle')) {
-      const key = target.dataset.setting as 'muted' | 'reducedMotion'
+      const key = target.dataset.setting as 'muted' | 'reducedMotion' | 'touchVibration' | 'touchSfx'
       this.actions.settings({ [key]: !this.save.data[key] })
       this.refreshSettings()
       return
@@ -651,13 +764,13 @@ export class Ui {
   private template(): string {
     return /* html */ `
 <section class="screen screen-boot is-active" data-screen="boot">
-  <div class="boot-logo">霓虹战车</div>
+  <div class="boot-logo">战车割草大作战</div>
   <div class="boot-bar"><i></i></div>
   <div class="boot-label">正在启动车库系统…</div>
 </section>
 
 <div class="topbar" data-topbar>
-  <div class="brand"><span class="brand-mark">◆</span><b>霓虹战车</b><small>NEON GARAGE</small></div>
+  <div class="brand"><span class="brand-mark">◆</span><b>战车割草</b><small>NEON GARAGE</small></div>
   <div class="top-actions">
     <button class="coin-chip" data-action="go" data-id="shop" aria-label="金币商店">${ICON.coin}<b data-coins>0</b><i>+</i></button>
     <button class="icon-btn" data-action="go" data-id="settings" aria-label="设置">${ICON.gear}</button>
@@ -666,24 +779,31 @@ export class Ui {
 
 <section class="screen screen-title" data-screen="title">
   <div class="title-hero">
-    <span class="kicker">3D 战车 · 合作狩猎</span>
-    <h1 class="hero-title"><span>霓虹</span><span>战车</span></h1>
-    <p class="hero-sub">猎杀时刻</p>
-    <p class="hero-copy">驾驶你的未来战车，驶入被怪物占领的霓虹都市。改装、升级、解锁传奇战车，与好友并肩把整片街区清空。</p>
-    <nav class="hero-menu">
-      <button class="btn btn-primary btn-xl" data-action="go" data-id="levels"><span>开始狩猎</span><em>闯关模式</em></button>
-      <button class="btn" data-action="go" data-id="garage"><span>战车车库</span><em>${CARS.length} 辆战车</em></button>
-      <button class="btn" data-action="go" data-id="online"><span>联机合作</span><em>2–4 人房间</em></button>
-      <button class="btn btn-ghost" data-action="go" data-id="missions"><span>任务</span><em>领金币</em></button>
-      <button class="btn btn-ghost" data-action="go" data-id="shop"><span>商店</span><em>礼包 · 月卡</em></button>
-    </nav>
+    <span class="kicker"><i></i>未来战车 · 怪潮生存</span>
+    <h1 class="hero-title"><span>战车割草</span><span>大作战</span></h1>
+    <p class="hero-sub">驾驶 · 收割 · 生存</p>
+    <p class="hero-copy">驾驭你的未来战车，在夕阳下的赛道迎战怪潮。解锁十四款战车、改装专属武器，单人开战或与好友并肩清场。</p>
   </div>
   <div class="title-side">
+    <nav class="home-menu" aria-label="主菜单">
+      <button class="home-action home-action-primary" data-action="go" data-id="levels"><i class="home-action-icon">▶</i><span><b>开始游戏</b><small>单人闯关 · 割草猎潮</small></span><em>›</em></button>
+      <button class="home-action" data-action="go" data-id="garage"><i class="home-action-icon">◆</i><span><b>战车选择</b><small>${CARS.length} 款战车 · 改装升级</small></span><em>›</em></button>
+      <button class="home-action" data-action="go" data-id="online"><i class="home-action-icon">⌁</i><span><b>联机合作</b><small>2–4 人组队狩猎</small></span><em>›</em></button>
+      <button class="home-action" data-action="go" data-id="missions"><i class="home-action-icon">✦</i><span><b>任务与奖励</b><small>完成挑战领取金币</small></span><em>›</em></button>
+      <button class="home-action" data-action="go" data-id="bestiary"><i class="home-action-icon">☠</i><span><b>怪物图鉴</b><small>认识猎场中的敌人</small></span><em>›</em></button>
+    </nav>
+    <div class="home-shortcuts"><button data-action="go" data-id="shop">金币商店 <span>↗</span></button><button data-action="go" data-id="settings">游戏设置 <span>⚙</span></button></div>
     <div class="side-stat"><small>累计击杀</small><b>${this.save.data.stats.kills}</b></div>
-    <div class="side-stat"><small>已解锁战车</small><b>${this.save.data.owned.length}<em>/${CARS.length}</em></b></div>
+    <div class="side-stat"><small>车库收藏</small><b>${this.save.data.owned.length}<em>/${CARS.length}</em></b></div>
     <div class="side-stat"><small>最高连杀</small><b>×${this.save.data.stats.bestCombo}</b></div>
   </div>
-  <footer class="title-foot"><span>WASD 驾驶 · 鼠标瞄准 · 左键/空格 开火 · Shift 冲刺 · E 技能</span><span class="vip-pill" data-vip>VIP 未开通</span></footer>
+  <footer class="title-foot"><span>WASD 驾驶 · 鼠标/空格开火 · Shift 冲刺 · E 技能</span><span class="vip-pill" data-vip>VIP 未开通</span></footer>
+</section>
+
+<section class="screen screen-bestiary" data-screen="bestiary">
+  <div class="page-head"><button class="icon-btn" data-action="go" data-id="title" aria-label="返回主页">${ICON.back}</button><div><span class="kicker">猎场资料库</span><h2>怪物图鉴</h2></div><div class="head-car">敌方档案 · ${Object.keys(MONSTERS).length} 种</div></div>
+  <div class="bestiary-grid"></div>
+  <nav class="bestiary-actions"><button class="btn" data-action="go" data-id="title">返回主页</button><button class="btn btn-primary" data-action="go" data-id="levels">前往关卡</button></nav>
 </section>
 
 <section class="screen screen-garage" data-screen="garage">
@@ -740,9 +860,9 @@ export class Ui {
     <div class="touch-ui">
       <div class="stick-zone"><span class="stick-ring"></span><span class="stick-knob"></span></div>
       <div class="touch-actions">
-        <button class="touch-btn fire" data-touch="jump" aria-label="开火"><span>开火</span></button>
-        <button class="touch-btn dash" data-touch="sprint" aria-label="冲刺"><span>冲刺</span></button>
-        <button class="touch-btn skill" data-touch="interact" aria-label="技能"><span data-slot="skill-name">技能</span></button>
+        <button class="touch-btn fire" data-touch="jump" aria-label="开火"><svg class="touch-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.3"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/></svg><span class="touch-label">开火</span><small class="touch-sub">持续连射</small></button>
+        <button class="touch-btn dash" data-touch="sprint" aria-label="冲刺"><svg class="touch-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m13.5 2-9 11h7l-1 9 9-12h-7z"/></svg><span class="touch-label">冲刺</span><small class="touch-sub">短时加速</small></button>
+        <button class="touch-btn skill" data-touch="interact" aria-label="技能"><svg class="touch-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></svg><span class="touch-label" data-slot="skill-name">技能</span><small class="touch-sub">主动技能</small></button>
       </div>
     </div>
   </div>
@@ -756,6 +876,11 @@ export class Ui {
         <label class="row"><span>音乐音量</span><input type="range" name="musicVolume" min="0" max="1" step="0.05"></label>
         <label class="row"><span>音效音量</span><input type="range" name="sfxVolume" min="0" max="1" step="0.05"></label>
         <div class="row"><span>静音</span><button class="toggle" data-setting="muted" aria-pressed="false"><i></i></button></div>
+        <div class="row"><span>触控键音效</span><button class="toggle" data-setting="touchSfx" aria-pressed="true"><i></i></button></div>
+      </fieldset>
+      <fieldset><legend>触控反馈</legend>
+        <div class="row"><span>按键震动</span><button class="toggle" data-setting="touchVibration" aria-pressed="true"><i></i></button></div>
+        <p class="setting-note">震动需设备和浏览器支持；iPad 若不支持会自动静默忽略。</p>
       </fieldset>
       <fieldset><legend>画面</legend>
         <div class="row"><span>画质</span><div class="seg" data-setting="quality"><button data-value="low">低</button><button data-value="medium">中</button><button data-value="high">高</button></div></div>

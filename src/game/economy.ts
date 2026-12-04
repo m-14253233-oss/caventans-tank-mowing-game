@@ -68,6 +68,7 @@ export type Pack = {
   tag?: string
   free?: boolean
   oncePerDay?: boolean
+  oncePerWeek?: boolean
   vip?: boolean
 }
 
@@ -76,9 +77,10 @@ export const PACKS: Pack[] = [
   { id: 'starter', name: '新手启动包', desc: '首充双倍，快速解锁第一辆稀有战车', coins: 1200, bonus: 600, price: '¥6', tag: '首充双倍' },
   { id: 'mega', name: '超载军火箱', desc: '一大箱金币，够把传奇战车升上好几级', coins: 6800, bonus: 1200, price: '¥30', tag: '最受欢迎' },
   { id: 'legend', name: '传奇车库基金', desc: '顶级金币包，直接瞄准 VIP 专属战车', coins: 18000, bonus: 4500, price: '¥98', tag: '超值' },
+  { id: 'vip-weekly', name: 'VIP 霓虹补给箱', desc: '会员专属每周礼包：1,000 金币基础 + 500 金币赠送', coins: 1000, bonus: 500, price: '会员免费', free: true, oncePerWeek: true, vip: true, tag: 'VIP 每周' },
 ]
 
-export const MONTHLY = { id: 'monthly', name: '霓虹月卡', price: '¥25', desc: '30 天 VIP：解锁 VIP 战车、金币 +20%、每天 200 金币', days: 30, daily: 200 }
+export const MONTHLY = { id: 'monthly', name: '霓虹月卡', price: '¥25', desc: '30 天 VIP：VIP 战车与专属改装、金币 +20%、升级 85 折、每周免费 1,500 金币礼包、每日签到 +300 金币', days: 30, daily: 300 }
 
 export const AD_REWARD = 180
 export const AD_COOLDOWN = 120_000

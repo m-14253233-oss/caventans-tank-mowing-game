@@ -1,6 +1,6 @@
 /** 关卡主题、波次与怪物数值。单人闯关和联机合作共用同一套定义。 */
 
-export type MonsterKind = 'crawler' | 'spitter' | 'brute' | 'drone' | 'boss'
+export type MonsterKind = 'helmet-mushroom' | 'worker-purple' | 'yellow-dudu' | 'blue-spiral' | 'red-spike' | 'micro-overlord'
 
 export type MonsterDef = {
   name: string
@@ -13,14 +13,19 @@ export type MonsterDef = {
   color: string
   ranged?: { range: number; interval: number }
   scale: number
+  icon: string
+  role: string
+  behavior: string
+  description: string
 }
 
 export const MONSTERS: Record<MonsterKind, MonsterDef> = {
-  crawler: { name: '裂爪虫', hp: 34, speed: 4.6, damage: 7, radius: 0.85, height: 1.1, reward: 12, color: '#ff4d6d', scale: 1 },
-  spitter: { name: '酸液喷吐者', hp: 58, speed: 2.7, damage: 9, radius: 1, height: 1.6, reward: 20, color: '#a6ff4d', ranged: { range: 18, interval: 2.2 }, scale: 1 },
-  brute: { name: '重装巨兽', hp: 210, speed: 2.3, damage: 18, radius: 1.7, height: 2.8, reward: 55, color: '#ff8a3d', scale: 1 },
-  drone: { name: '猎杀无人机', hp: 46, speed: 5.4, damage: 8, radius: 0.9, height: 2.4, reward: 18, color: '#5ad2ff', ranged: { range: 14, interval: 1.8 }, scale: 1 },
-  boss: { name: '灭世机兵 · 泰坦', hp: 2600, speed: 2.2, damage: 26, radius: 3.4, height: 5.4, reward: 600, color: '#ff3df0', ranged: { range: 30, interval: 1.4 }, scale: 1 },
+  'helmet-mushroom': { name: '安全帽瓜瓜菌', icon: '🪖', role: '基础近战', behavior: '快速贴近并撞击战车', description: '戴着工地安全帽的瓜瓜菌，爱成群冲上赛道，是最常见的近身威胁。', hp: 34, speed: 4.6, damage: 7, radius: 0.85, height: 1.1, reward: 12, color: '#8de46d', scale: 1 },
+  'worker-purple': { name: '打工紫球菌', icon: '💼', role: '远程投射', behavior: '保持距离投掷紫色能量团', description: '抱着公文包加班到变异的紫球菌，会在中距离发射能量弹骚扰车手。', hp: 58, speed: 2.7, damage: 9, radius: 1, height: 1.6, reward: 20, color: '#c486ff', ranged: { range: 18, interval: 2.2 }, scale: 1 },
+  'yellow-dudu': { name: '黄嘟嘟球菌', icon: '🟡', role: '重装坦克', behavior: '缓慢逼近并造成重击', description: '圆滚滚的黄色厚皮菌，移动慢但耐打，撞上来时可别被它的可爱外表骗了。', hp: 210, speed: 2.3, damage: 18, radius: 1.7, height: 2.8, reward: 55, color: '#ffd64a', scale: 1 },
+  'blue-spiral': { name: '旋风蓝螺旋', icon: '🌀', role: '空中游击', behavior: '悬浮绕行并发射蓝色脉冲', description: '旋转的蓝色螺旋菌漂浮在赛道上空，以高速脉冲远程攻击。', hp: 46, speed: 5.4, damage: 8, radius: 0.9, height: 2.4, reward: 18, color: '#56cfff', ranged: { range: 14, interval: 1.8 }, scale: 1 },
+  'red-spike': { name: '怒火红刺菌', icon: '🔥', role: '高速突袭', behavior: '快速冲撞并连续近战', description: '满身尖刺的红色暴脾气，嗅到引擎声就会高速冲锋，别让它包抄。', hp: 92, speed: 6.3, damage: 12, radius: 1.15, height: 1.9, reward: 32, color: '#ff563d', scale: 1 },
+  'micro-overlord': { name: '微观大魔王', icon: '👑', role: '终极首领', behavior: '远程弹幕与近身重击交替', description: '戴着金冠的巨型菌王，统领怪潮并以多发能量弹封锁战场。', hp: 2600, speed: 2.2, damage: 26, radius: 3.4, height: 5.4, reward: 600, color: '#ff55bb', ranged: { range: 30, interval: 1.4 }, scale: 1 },
 }
 
 export type Wave = { spawns: Array<{ kind: MonsterKind; count: number }>; delay?: number }
@@ -59,10 +64,10 @@ export const LEVELS: LevelDef[] = [
       sky: '#0b0620', fog: '#1a0b3a', fogNear: 55, fogFar: 150, ground: '#1a1136', grid: '#ff3df0', accent: '#4dffd2', accent2: '#ff3df0', prop: '#241a4a', sun: '#ffd7f5', ambient: '#6a4dff',
     },
     waves: [
-      { spawns: [{ kind: 'crawler', count: 6 }] },
-      { spawns: [{ kind: 'crawler', count: 8 }, { kind: 'spitter', count: 2 }] },
-      { spawns: [{ kind: 'crawler', count: 8 }, { kind: 'drone', count: 3 }] },
-      { spawns: [{ kind: 'boss', count: 1 }, { kind: 'crawler', count: 4 }] },
+      { spawns: [{ kind: 'helmet-mushroom', count: 6 }] },
+      { spawns: [{ kind: 'helmet-mushroom', count: 8 }, { kind: 'worker-purple', count: 2 }] },
+      { spawns: [{ kind: 'helmet-mushroom', count: 8 }, { kind: 'blue-spiral', count: 3 }] },
+      { spawns: [{ kind: 'micro-overlord', count: 1 }, { kind: 'helmet-mushroom', count: 4 }] },
     ],
     reward: 320, unlockAfter: '',
   },
@@ -73,11 +78,11 @@ export const LEVELS: LevelDef[] = [
       sky: '#1a0d08', fog: '#4a2410', fogNear: 45, fogFar: 140, ground: '#3a2418', grid: '#ffb020', accent: '#ff7a1a', accent2: '#ffd35c', prop: '#4d3020', sun: '#ffe0a8', ambient: '#ff8a3d',
     },
     waves: [
-      { spawns: [{ kind: 'crawler', count: 9 }, { kind: 'spitter', count: 2 }] },
-      { spawns: [{ kind: 'brute', count: 1 }, { kind: 'crawler', count: 8 }] },
-      { spawns: [{ kind: 'drone', count: 4 }, { kind: 'spitter', count: 4 }] },
-      { spawns: [{ kind: 'brute', count: 2 }, { kind: 'crawler', count: 10 }] },
-      { spawns: [{ kind: 'boss', count: 1 }, { kind: 'spitter', count: 3 }] },
+      { spawns: [{ kind: 'helmet-mushroom', count: 9 }, { kind: 'worker-purple', count: 2 }] },
+      { spawns: [{ kind: 'yellow-dudu', count: 1 }, { kind: 'helmet-mushroom', count: 8 }] },
+      { spawns: [{ kind: 'blue-spiral', count: 4 }, { kind: 'worker-purple', count: 4 }] },
+      { spawns: [{ kind: 'yellow-dudu', count: 2 }, { kind: 'helmet-mushroom', count: 10 }] },
+      { spawns: [{ kind: 'micro-overlord', count: 1 }, { kind: 'worker-purple', count: 3 }] },
     ],
     reward: 620, unlockAfter: 'neon-city',
   },
@@ -88,11 +93,11 @@ export const LEVELS: LevelDef[] = [
       sky: '#04101c', fog: '#0b2a3d', fogNear: 40, fogFar: 130, ground: '#122c3d', grid: '#7ef9ff', accent: '#a8e8ff', accent2: '#4d8dff', prop: '#1c3f57', sun: '#dff4ff', ambient: '#4d8dff',
     },
     waves: [
-      { spawns: [{ kind: 'crawler', count: 10 }, { kind: 'drone', count: 3 }] },
-      { spawns: [{ kind: 'brute', count: 2 }, { kind: 'spitter', count: 3 }] },
-      { spawns: [{ kind: 'crawler', count: 12 }, { kind: 'drone', count: 5 }] },
-      { spawns: [{ kind: 'brute', count: 2 }, { kind: 'drone', count: 4 }, { kind: 'spitter', count: 4 }] },
-      { spawns: [{ kind: 'boss', count: 1 }, { kind: 'brute', count: 2 }] },
+      { spawns: [{ kind: 'helmet-mushroom', count: 10 }, { kind: 'blue-spiral', count: 3 }] },
+      { spawns: [{ kind: 'yellow-dudu', count: 2 }, { kind: 'worker-purple', count: 3 }] },
+      { spawns: [{ kind: 'helmet-mushroom', count: 12 }, { kind: 'blue-spiral', count: 5 }] },
+      { spawns: [{ kind: 'yellow-dudu', count: 2 }, { kind: 'blue-spiral', count: 4 }, { kind: 'worker-purple', count: 4 }] },
+      { spawns: [{ kind: 'micro-overlord', count: 1 }, { kind: 'yellow-dudu', count: 2 }] },
     ],
     reward: 980, unlockAfter: 'wasteland',
   },
@@ -103,12 +108,12 @@ export const LEVELS: LevelDef[] = [
       sky: '#160308', fog: '#3d0710', fogNear: 35, fogFar: 120, ground: '#2a0b12', grid: '#ff3d3d', accent: '#ff7a1a', accent2: '#ffd35c', prop: '#3d1420', sun: '#ffcfa8', ambient: '#ff3d3d',
     },
     waves: [
-      { spawns: [{ kind: 'crawler', count: 12 }, { kind: 'spitter', count: 4 }] },
-      { spawns: [{ kind: 'brute', count: 2 }, { kind: 'drone', count: 5 }] },
-      { spawns: [{ kind: 'crawler', count: 14 }, { kind: 'spitter', count: 6 }] },
-      { spawns: [{ kind: 'brute', count: 3 }, { kind: 'drone', count: 6 }] },
-      { spawns: [{ kind: 'crawler', count: 16 }, { kind: 'brute', count: 2 }] },
-      { spawns: [{ kind: 'boss', count: 1 }, { kind: 'brute', count: 3 }] },
+      { spawns: [{ kind: 'helmet-mushroom', count: 8 }, { kind: 'red-spike', count: 4 }, { kind: 'worker-purple', count: 4 }] },
+      { spawns: [{ kind: 'yellow-dudu', count: 2 }, { kind: 'blue-spiral', count: 5 }] },
+      { spawns: [{ kind: 'helmet-mushroom', count: 9 }, { kind: 'red-spike', count: 5 }, { kind: 'worker-purple', count: 6 }] },
+      { spawns: [{ kind: 'yellow-dudu', count: 3 }, { kind: 'blue-spiral', count: 6 }] },
+      { spawns: [{ kind: 'helmet-mushroom', count: 16 }, { kind: 'yellow-dudu', count: 2 }] },
+      { spawns: [{ kind: 'micro-overlord', count: 1 }, { kind: 'yellow-dudu', count: 3 }] },
     ],
     reward: 1500, unlockAfter: 'frozen-base',
   },
@@ -125,6 +130,6 @@ export function onlineWave(level: LevelDef, waveIndex: number, players: number):
   const wave = level.waves[Math.min(waveIndex, level.waves.length - 1)]
   const scale = 1 + Math.max(0, players - 1) * 0.55
   return {
-    spawns: wave.spawns.map(s => ({ kind: s.kind, count: s.kind === 'boss' ? s.count : Math.max(1, Math.round(s.count * scale)) })),
+    spawns: wave.spawns.map(s => ({ kind: s.kind, count: s.kind === 'micro-overlord' ? s.count : Math.max(1, Math.round(s.count * scale)) })),
   }
 }

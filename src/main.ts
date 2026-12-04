@@ -4,7 +4,7 @@ import { Audio } from './engine/audio'
 import { Input } from './engine/input'
 import { GameLoop } from './engine/loop'
 import { Renderer, suggestQuality } from './engine/renderer'
-import { SaveStore, defaultCustomization, type SaveData } from './engine/save'
+import { SaveStore, defaultCustomization, todayKey, type SaveData } from './engine/save'
 import { Battle, type OnlineEvent, type OnlinePlayer } from './game/battle'
 import { carById, upgradeCost, upgradesFor } from './game/cars'
 import { addCoins, AD_REWARD, claimMission, isVip, MONTHLY, trackMission, vipMultiplier, type Pack } from './game/economy'
@@ -94,6 +94,7 @@ async function boot(): Promise<void> {
     },
     buyPack: pack => buyPack(pack),
     buyMonthly: () => buyMonthly(),
+    claimVipDaily: () => claimVipDaily(),
     watchAd: () => ui.showAd(AD_REWARD),
     claimAdReward: () => {
       save.commit(d => addCoins(d, Math.round(AD_REWARD * vipMultiplier(d))))
@@ -389,7 +390,8 @@ async function boot(): Promise<void> {
     const up = upgradesFor(save.data.upgrades[id])
     const level = up[stat]
     if (level >= 10) return
-    const cost = upgradeCost(def, level)
+    const baseCost = upgradeCost(def, level)
+    const cost = isVip(save.data) ? Math.max(1, Math.round(baseCost * 0.85)) : baseCost
     if (save.data.coins < cost) {
       ui.toast('金币不足', 'bad')
       return
@@ -415,26 +417,61 @@ async function boot(): Promise<void> {
   }
 
   function buyPack(pack: Pack): void {
+    const now = Date.now()
+    if (pack.vip && !isVip(save.data)) {
+      ui.toast('此礼包仅限有效 VIP 会员领取', 'bad')
+      return
+    }
+    if (pack.oncePerWeek && save.data.vipPackAt > 0 && now - save.data.vipPackAt < 7 * 86_400_000) {
+      ui.toast('VIP 每周补给每 7 天限领一次', 'info')
+      return
+    }
+    if (pack.oncePerDay && now - save.data.dailyGiftAt <= 20 * 3600_000) {
+      ui.toast('每日补给今日已领取', 'info')
+      return
+    }
     const total = pack.coins + pack.bonus
     save.commit(d => {
       addCoins(d, total)
-      if (pack.free) d.dailyGiftAt = Date.now()
+      if (pack.oncePerWeek) d.vipPackAt = now
+      else if (pack.oncePerDay) d.dailyGiftAt = now
     })
     audio.play('levelup')
     ui.refresh()
-    ui.toast(`已到账 ${total.toLocaleString('zh-CN')} 金币`, 'good')
+    ui.toast(`${pack.name}已到账 ${total.toLocaleString('zh-CN')} 金币`, 'good')
   }
 
   function buyMonthly(): void {
     if (isVip(save.data)) return
+    const now = Date.now()
     save.commit(d => {
       d.vip = true
-      d.vipUntil = Date.now() + MONTHLY.days * 86_400_000
+      d.vipUntil = now + MONTHLY.days * 86_400_000
+      d.vipDailyAt = now
       addCoins(d, MONTHLY.daily)
     })
     audio.play('levelup')
     ui.refresh()
-    ui.toast('霓虹月卡已开通，VIP 战车已解锁', 'good')
+    ui.toast(`霓虹月卡已开通，首日签到 +${MONTHLY.daily} 金币，VIP 战车已解锁`, 'good')
+  }
+
+  function claimVipDaily(): void {
+    if (!isVip(save.data)) {
+      ui.toast('每日签到奖励为 VIP 专属，请先开通月卡', 'bad')
+      return
+    }
+    const now = Date.now()
+    if (save.data.vipDailyAt > 0 && todayKey(save.data.vipDailyAt) === todayKey(now)) {
+      ui.toast('今日 VIP 签到奖励已领取', 'info')
+      return
+    }
+    save.commit(d => {
+      d.vipDailyAt = now
+      addCoins(d, MONTHLY.daily)
+    })
+    audio.play('coin')
+    ui.refresh()
+    ui.toast(`VIP 每日签到 +${MONTHLY.daily} 金币`, 'good')
   }
 
   // ─── 联机 ───────────────────────────────────────────────────────────────
@@ -556,7 +593,15 @@ async function boot(): Promise<void> {
 
   // ─── 启动 ───────────────────────────────────────────────────────────────
 
-  new TouchControls(document.getElementById('ui')!, input, () => mode === 'battle')
+  new TouchControls(document.getElementById('ui')!, input, () => mode === 'battle', action => {
+    if (save.data.touchVibration && typeof navigator.vibrate === 'function') {
+      const duration = action === 'jump' ? 9 : action === 'sprint' ? 17 : 24
+      navigator.vibrate(duration)
+    }
+    if (save.data.touchSfx) {
+      audio.play(action === 'jump' ? 'ui' : action === 'sprint' ? 'dash' : 'skill', { volume: 0.34 })
+    }
+  })
   ui.show('boot')
 
   if (save.data.quality === 'high') save.update({ quality: suggestQuality() })

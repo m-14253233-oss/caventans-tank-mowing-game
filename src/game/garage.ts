@@ -176,6 +176,7 @@ export class Garage {
       this.car.root.position.y = 0.55 + Math.sin(this.time * 1.4) * 0.03
       const glow = this.car.glow.material as THREE.MeshBasicMaterial
       glow.opacity = 0.42 + Math.sin(this.time * 2.2) * 0.1
+      this.car.updateVfx(dt, 1.2, 0.22)
     }
   }
 }

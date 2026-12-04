@@ -1,25 +1,33 @@
 import * as THREE from 'three'
 import type { Theme } from './levels'
 
-const BOUNDS = 42
+const BOUNDS = 60
 
-function gridTexture(theme: Theme): THREE.CanvasTexture {
+function asphaltTexture(): THREE.CanvasTexture {
   const size = 512
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = size
   const g = canvas.getContext('2d')!
-  g.fillStyle = theme.ground
+  g.fillStyle = '#25272a'
   g.fillRect(0, 0, size, size)
-  g.strokeStyle = theme.grid
-  g.globalAlpha = 0.32
-  g.lineWidth = 3
-  for (let i = 0; i <= size; i += size / 8) {
-    g.beginPath(); g.moveTo(i, 0); g.lineTo(i, size); g.stroke()
-    g.beginPath(); g.moveTo(0, i); g.lineTo(size, i); g.stroke()
+  // Fine aggregate and worn, slightly broken tire streaks keep the repeat subtle.
+  let seed = 90210
+  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+  for (let i = 0; i < 11000; i += 1) {
+    const v = 34 + Math.floor(rand() * 42)
+    g.fillStyle = `rgba(${v},${v},${v},${0.08 + rand() * 0.2})`
+    const r = 0.4 + rand() * 1.5
+    g.fillRect(rand() * size, rand() * size, r, r)
   }
-  g.globalAlpha = 0.1
-  g.lineWidth = 12
-  g.strokeRect(0, 0, size, size)
+  for (let lane = 0; lane < 4; lane += 1) {
+    const x = 90 + lane * 95
+    g.strokeStyle = 'rgba(8,9,11,0.32)'
+    g.lineWidth = 13
+    g.beginPath(); g.moveTo(x, 0); g.bezierCurveTo(x - 9, 160, x + 11, 330, x, size); g.stroke()
+    g.strokeStyle = 'rgba(100,103,105,0.07)'
+    g.lineWidth = 2
+    g.beginPath(); g.moveTo(x + 3, 0); g.lineTo(x + 3, size); g.stroke()
+  }
   const texture = new THREE.CanvasTexture(canvas)
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping
   texture.repeat.set(10, 10)
@@ -46,10 +54,10 @@ export class Battlefield {
     this.sun.castShadow = true
     this.sun.shadow.mapSize.set(shadowMapSize, shadowMapSize)
     const cam = this.sun.shadow.camera
-    cam.left = cam.bottom = -50
-    cam.right = cam.top = 50
+    cam.left = cam.bottom = -70
+    cam.right = cam.top = 70
     cam.near = 1
-    cam.far = 120
+    cam.far = 160
     this.scene.add(this.hemi, this.sun, this.sun.target, this.themeGroup)
   }
 
@@ -61,7 +69,7 @@ export class Battlefield {
     this.hemi.groundColor = new THREE.Color(theme.ground)
     this.sun.color = new THREE.Color(theme.sun)
 
-    this.grid = new THREE.Mesh(new THREE.PlaneGeometry(BOUNDS * 2 + 8, BOUNDS * 2 + 8), new THREE.MeshStandardMaterial({ map: gridTexture(theme), roughness: 0.85, metalness: 0.1 }))
+    this.grid = new THREE.Mesh(new THREE.PlaneGeometry(BOUNDS * 2 + 8, BOUNDS * 2 + 8), new THREE.MeshStandardMaterial({ map: asphaltTexture(), roughness: 0.96, metalness: 0.02 }))
     this.grid.rotation.x = -Math.PI / 2
     this.grid.receiveShadow = true
     this.themeGroup.add(this.grid)
@@ -81,11 +89,45 @@ export class Battlefield {
       this.themeGroup.add(strip)
     }
 
-    // 地面指引环
-    const ring = new THREE.Mesh(new THREE.RingGeometry(12, 12.4, 64), new THREE.MeshBasicMaterial({ color: theme.accent, transparent: true, opacity: 0.35, side: THREE.DoubleSide }))
-    ring.rotation.x = -Math.PI / 2
-    ring.position.y = 0.02
-    this.themeGroup.add(ring)
+    // 双道赛道边线、红白路肩，以及横贯路面的起终点格纹。
+    const groundMark = (geometry: THREE.BufferGeometry, material: THREE.Material, y = 0.035) => {
+      const mesh = new THREE.Mesh(geometry, material)
+      mesh.rotation.x = -Math.PI / 2
+      mesh.position.y = y
+      this.themeGroup.add(mesh)
+      return mesh
+    }
+    const lineMat = new THREE.MeshBasicMaterial({ color: '#e8e2d1', transparent: true, opacity: 0.78, side: THREE.DoubleSide })
+    const edgeMat = new THREE.MeshBasicMaterial({ color: theme.accent, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
+    for (const radius of [37, 57]) {
+      groundMark(new THREE.RingGeometry(radius - 0.12, radius + 0.12, 128), lineMat)
+      groundMark(new THREE.RingGeometry(radius - 1.35, radius + 1.35, 128), edgeMat, 0.025)
+    }
+    const curbRed = new THREE.MeshBasicMaterial({ color: '#d8473f', side: THREE.DoubleSide })
+    const curbWhite = new THREE.MeshBasicMaterial({ color: '#e8dfc8', side: THREE.DoubleSide })
+    for (let i = 0; i < 48; i += 1) {
+      const start = (i / 48) * Math.PI * 2
+      const end = start + Math.PI / 48
+      const mat = i % 2 ? curbWhite : curbRed
+      groundMark(new THREE.RingGeometry(55.65, 58.35, 3, 1, start, end - start), mat, 0.045)
+    }
+    const tile = 1.5
+    for (let x = -10; x < 10; x += tile) {
+      for (let row = 0; row < 2; row += 1) {
+        const checker = new THREE.Mesh(new THREE.PlaneGeometry(tile, 0.72), new THREE.MeshBasicMaterial({ color: ((Math.floor((x + 10) / tile) + row) % 2) ? '#ded9ca' : '#202124', side: THREE.DoubleSide }))
+        checker.rotation.x = -Math.PI / 2
+        checker.position.set(x + tile / 2, 0.06, -0.36 + row * 0.72)
+        this.themeGroup.add(checker)
+      }
+    }
+    // Dashed lane markers on the inner loop.
+    for (let i = 0; i < 32; i += 1) {
+      const a = (i / 32) * Math.PI * 2
+      const dash = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.025, 1.15), lineMat)
+      dash.position.set(Math.cos(a) * 46.5, 0.045, Math.sin(a) * 46.5)
+      dash.rotation.y = -a
+      this.themeGroup.add(dash)
+    }
 
     let seed = 1337
     const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
@@ -93,7 +135,7 @@ export class Battlefield {
     // 霓虹立柱
     for (let i = 0; i < 14; i += 1) {
       const angle = (i / 14) * Math.PI * 2 + rand() * 0.2
-      const radius = 24 + rand() * 14
+      const radius = 35 + rand() * 20
       const x = Math.cos(angle) * radius
       const z = Math.sin(angle) * radius
       const h = 6 + rand() * 10
@@ -110,18 +152,37 @@ export class Battlefield {
       this.themeGroup.add(halo)
     }
 
-    // 障碍掩体
+    // 废土掩体：混凝土残块、轮胎堆与金属油桶混合，避免方盒重复感。
     for (let i = 0; i < 10; i += 1) {
       const angle = rand() * Math.PI * 2
-      const radius = 8 + rand() * 22
+      const radius = 12 + rand() * 30
       const w = 2 + rand() * 3
       const h = 1.2 + rand() * 1.8
-      const block = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), new THREE.MeshStandardMaterial({ color: theme.prop, roughness: 0.9, metalness: 0.2 }))
-      block.position.set(Math.cos(angle) * radius, h / 2, Math.sin(angle) * radius)
-      block.rotation.y = rand() * Math.PI
-      block.castShadow = true
-      block.receiveShadow = true
-      this.themeGroup.add(block)
+      const x = Math.cos(angle) * radius
+      const z = Math.sin(angle) * radius
+      const debrisMat = new THREE.MeshStandardMaterial({ color: i % 3 === 0 ? '#55504a' : theme.prop, roughness: 0.92, metalness: 0.18 })
+      if (i % 3 === 0) {
+        for (let tire = 0; tire < 3; tire += 1) {
+          const stack = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.25, 8, 16), debrisMat)
+          stack.position.set(x + (tire - 1) * 0.45, 0.5 + tire % 2 * 0.9, z)
+          stack.rotation.y = angle
+          stack.castShadow = true
+          this.themeGroup.add(stack)
+        }
+      } else if (i % 3 === 1) {
+        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.72, 1.65, 12), new THREE.MeshStandardMaterial({ color: theme.accent, roughness: 0.62, metalness: 0.58 }))
+        barrel.position.set(x, 0.83, z)
+        barrel.rotation.z = (rand() - 0.5) * 0.16
+        barrel.castShadow = true
+        this.themeGroup.add(barrel)
+      } else {
+        const block = new THREE.Mesh(new THREE.BoxGeometry(w, h, w * 0.72), debrisMat)
+        block.position.set(x, h / 2, z)
+        block.rotation.set((rand() - 0.5) * 0.18, rand() * Math.PI, (rand() - 0.5) * 0.14)
+        block.castShadow = true
+        block.receiveShadow = true
+        this.themeGroup.add(block)
+      }
     }
 
     // 远景天际线
@@ -129,12 +190,16 @@ export class Battlefield {
     const windowMat = new THREE.MeshBasicMaterial({ color: theme.accent2 })
     for (let i = 0; i < 46; i += 1) {
       const angle = (i / 46) * Math.PI * 2
-      const radius = 62 + rand() * 26
+      const radius = 82 + rand() * 30
       const h = 10 + rand() * 34
       const w = 5 + rand() * 7
-      const tower = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), skylineMat)
+      const towerGeometry = i % 4 === 0
+        ? new THREE.CylinderGeometry(w * 0.35, w * 0.55, h, 7)
+        : new THREE.BoxGeometry(w, h, w * (i % 3 === 0 ? 0.65 : 1))
+      const tower = new THREE.Mesh(towerGeometry, skylineMat)
       tower.position.set(Math.cos(angle) * radius, h / 2, Math.sin(angle) * radius)
       tower.rotation.y = rand() * Math.PI
+      if (i % 5 === 0) tower.rotation.z = (rand() - 0.5) * 0.12
       this.themeGroup.add(tower)
       for (let k = 0; k < 3; k += 1) {
         const win = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.6, 0.25), windowMat)

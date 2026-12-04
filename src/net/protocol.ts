@@ -9,7 +9,7 @@ export const MAX_MESSAGE_BYTES = 8192
 export type Seat = 'p1' | 'p2' | 'p3' | 'p4'
 export type Role = Seat | 'spectator'
 export type Phase = 'waiting' | 'live' | 'ended'
-export type MonsterKind = 'crawler' | 'spitter' | 'brute' | 'drone' | 'boss'
+export type MonsterKind = 'helmet-mushroom' | 'worker-purple' | 'yellow-dudu' | 'blue-spiral' | 'red-spike' | 'micro-overlord'
 
 export type SeatInfo = {
   connected: boolean
@@ -48,7 +48,7 @@ const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const POSITION_LIMIT = 100
 const SPEED_LIMIT = 100
 const MAX_LATENCY_MS = 1000
-const KINDS: readonly string[] = ['crawler', 'spitter', 'brute', 'drone', 'boss']
+const KINDS: readonly string[] = ['helmet-mushroom', 'worker-purple', 'yellow-dudu', 'blue-spiral', 'red-spike', 'micro-overlord']
 const EVENT_KINDS: readonly string[] = ['hit', 'kill', 'enemy', 'wave', 'end']
 
 type Raw = Record<string, unknown>

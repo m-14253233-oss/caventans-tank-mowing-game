@@ -3,7 +3,7 @@ import type { CarUpgrades, Customization } from '../engine/save'
 
 export type Rarity = 'common' | 'rare' | 'legendary' | 'vip'
 export type WeaponId = 'cannon' | 'laser' | 'plasma' | 'tesla' | 'missile' | 'grenade' | 'railgun' | 'void'
-export type BodyId = 'sport' | 'muscle' | 'suv' | 'buggy' | 'hyper' | 'tank' | 'hover'
+export type BodyId = 'sport' | 'muscle' | 'suv' | 'buggy' | 'hyper' | 'tank' | 'hover' | 'monster' | 'harvester' | 'truck' | 'quantum'
 export type SkillId = 'shield' | 'overdrive' | 'emp' | 'repair'
 
 export type CarDef = {
@@ -31,43 +31,73 @@ export const RARITY_INFO: Record<Rarity, { name: string; color: string; glow: st
 export const CARS: CarDef[] = [
   {
     id: 'anvil', name: '铁砧', code: 'ANVIL', rarity: 'common', price: 0,
-    base: { speed: 5, attack: 5, armor: 6 }, weapon: 'cannon', body: 'muscle', paint: '#ff5c78', skill: 'shield',
+    base: { speed: 5, attack: 5, armor: 6 }, weapon: 'cannon', body: 'muscle', paint: '#7046d8', skill: 'shield',
     tagline: '街区的老伙计。皮实、可靠，双联机炮从不卡壳。',
   },
   {
     id: 'gale', name: '疾风', code: 'GALE', rarity: 'common', price: 900,
-    base: { speed: 8, attack: 4, armor: 3 }, weapon: 'laser', body: 'sport', paint: '#7ef9ff', skill: 'overdrive',
+    base: { speed: 8, attack: 4, armor: 3 }, weapon: 'laser', body: 'sport', paint: '#5140c9', skill: 'overdrive',
     tagline: '轻量车身配上脉冲激光，靠速度把猎物拖垮。',
   },
   {
     id: 'scorpio', name: '蝎尾', code: 'SCORPIO', rarity: 'rare', price: 3200,
-    base: { speed: 6, attack: 7, armor: 5 }, weapon: 'plasma', body: 'buggy', paint: '#ffb020', skill: 'emp',
+    base: { speed: 6, attack: 7, armor: 5 }, weapon: 'plasma', body: 'buggy', paint: '#8050df', skill: 'emp',
     tagline: '废土改装越野，等离子炮一发就能清空一小片虫群。',
   },
   {
     id: 'thunder', name: '雷暴', code: 'THUNDER', rarity: 'rare', price: 4800,
-    base: { speed: 4, attack: 7, armor: 9 }, weapon: 'tesla', body: 'suv', paint: '#9d7bff', skill: 'shield',
+    base: { speed: 4, attack: 7, armor: 9 }, weapon: 'tesla', body: 'suv', paint: '#5733bd', skill: 'shield',
     tagline: '移动堡垒。链式闪电会在怪物之间跳跃，重甲让它扛得住围攻。',
   },
   {
     id: 'phantom', name: '幻影', code: 'PHANTOM', rarity: 'legendary', price: 12000,
-    base: { speed: 9, attack: 8, armor: 5 }, weapon: 'missile', body: 'hyper', paint: '#ff3df0', skill: 'overdrive',
+    base: { speed: 9, attack: 8, armor: 5 }, weapon: 'missile', body: 'hyper', paint: '#8b45f5', skill: 'overdrive',
     tagline: '传奇超跑，相位导弹自动追踪。你只需要负责漂移。',
   },
   {
     id: 'magma', name: '熔核', code: 'MAGMA', rarity: 'legendary', price: 16000,
-    base: { speed: 5, attack: 9, armor: 8 }, weapon: 'grenade', body: 'tank', paint: '#ff7a1a', skill: 'repair',
+    base: { speed: 5, attack: 9, armor: 8 }, weapon: 'grenade', body: 'tank', paint: '#6938b5', skill: 'repair',
     tagline: '移动熔炉。熔岩榴弹抛物线落点，爆炸范围内寸草不生。',
   },
   {
     id: 'aether', name: '天穹', code: 'AETHER', rarity: 'vip', price: 30000,
-    base: { speed: 8, attack: 9, armor: 7 }, weapon: 'railgun', body: 'hover', paint: '#4dffd2', skill: 'shield',
+    base: { speed: 8, attack: 9, armor: 7 }, weapon: 'railgun', body: 'hover', paint: '#4a2ca5', skill: 'shield',
     tagline: 'VIP 专属反重力战车。轨道炮贯穿一整列目标，护盾替你先扛一轮。', vipOnly: true,
   },
   {
     id: 'abyss', name: '深渊', code: 'ABYSS', rarity: 'vip', price: 45000,
-    base: { speed: 9, attack: 10, armor: 6 }, weapon: 'void', body: 'hyper', paint: '#8a2bff', skill: 'emp',
+    base: { speed: 9, attack: 10, armor: 6 }, weapon: 'void', body: 'hyper', paint: '#361c78', skill: 'emp',
     tagline: 'VIP 专属虚空猎手。虚空切割像雨点一样落下，电磁脉冲让虫群停摆。', vipOnly: true,
+  },
+  {
+    id: 'aurora-1', name: '旋风极光1号', code: 'AURORA-01', rarity: 'rare', price: 2600,
+    base: { speed: 9, attack: 5, armor: 4 }, weapon: 'laser', body: 'sport', paint: '#eef8ff', skill: 'overdrive',
+    tagline: '白蓝流线超跑，低风阻车鼻配脉冲轮毂，极速切入怪潮。',
+  },
+  {
+    id: 'crusher-king', name: '粉碎霸王车', code: 'CRUSHER-K', rarity: 'legendary', price: 14000,
+    base: { speed: 4, attack: 8, armor: 10 }, weapon: 'cannon', body: 'monster', paint: '#d92d27', skill: 'shield',
+    tagline: '红色巨轮越野霸王，重装护架和高底盘专为碾压怪潮而生。',
+  },
+  {
+    id: 'laser-hunter', name: '疾光激光猎手', code: 'LASER-H', rarity: 'rare', price: 5200,
+    base: { speed: 9, attack: 7, armor: 4 }, weapon: 'laser', body: 'hyper', paint: '#087ec7', skill: 'overdrive',
+    tagline: '蓝黑刀锋猎手，双侧能量刃与高速激光锁定前方目标。',
+  },
+  {
+    id: 'flame-reaper', name: '烈焰焚草机', code: 'FLAME-R', rarity: 'legendary', price: 17000,
+    base: { speed: 5, attack: 10, armor: 8 }, weapon: 'grenade', body: 'harvester', paint: '#e63b19', skill: 'repair',
+    tagline: '红黄重型割草收割机，前置齿刃横扫草场与怪群。',
+  },
+  {
+    id: 'tesla-storm', name: '特斯拉磁暴号', code: 'TESLA-ST', rarity: 'vip', price: 32000,
+    base: { speed: 6, attack: 9, armor: 9 }, weapon: 'tesla', body: 'truck', paint: '#d8e7f7', skill: 'emp', vipOnly: true,
+    tagline: '未来电动重卡，磁暴线圈与蓝色电弧让近身怪群无处可逃。',
+  },
+  {
+    id: 'quantum-reaper', name: '量子收割机', code: 'QUANTUM-R', rarity: 'vip', price: 46000,
+    base: { speed: 8, attack: 10, armor: 7 }, weapon: 'void', body: 'quantum', paint: '#7b35e8', skill: 'emp', vipOnly: true,
+    tagline: '紫色反重力收割机，量子刀轮与虚空炮撕开怪潮。',
   },
 ]
 
@@ -126,11 +156,11 @@ export function carStats(def: CarDef, up: CarUpgrades | undefined): CarStats {
   const u = upgradesFor(up)
   const speed = def.base.speed + (u.speed - 1) * 0.75
   return {
-    maxSpeed: 10.5 + speed * 0.42,
+    maxSpeed: (10.5 + speed * 0.42) * 1.2,
     maxHp: Math.round(90 + (def.base.armor + (u.armor - 1) * 0.9) * 14),
     damageMul: 1 + (def.base.attack + (u.attack - 1) * 0.8) * 0.045,
     fireRateMul: 1 + (u.attack - 1) * 0.035,
-    accel: 12 + speed * 0.55,
+    accel: (12 + speed * 0.55) * 1.2,
     turnRate: 1.5 + speed * 0.05,
   }
 }
@@ -145,9 +175,15 @@ export function upgradeCost(def: CarDef, level: number): number {
 const GLASS = new THREE.MeshStandardMaterial({ color: '#101828', roughness: 0.15, metalness: 0.9 })
 const DARK = new THREE.MeshStandardMaterial({ color: '#1b1e2c', roughness: 0.7, metalness: 0.5 })
 const STEEL = new THREE.MeshStandardMaterial({ color: '#8d94a8', roughness: 0.35, metalness: 0.9 })
+const GOLD = new THREE.MeshStandardMaterial({ color: '#f1c85b', emissive: '#8a5e12', emissiveIntensity: 0.32, roughness: 0.24, metalness: 0.82 })
 const TIRE = new THREE.MeshStandardMaterial({ color: '#14151d', roughness: 0.95 })
 const HEAD = new THREE.MeshStandardMaterial({ color: '#eaf6ff', emissive: '#bfefff', emissiveIntensity: 3 })
 const TAIL = new THREE.MeshStandardMaterial({ color: '#ff2d55', emissive: '#ff2d55', emissiveIntensity: 2.4 })
+const TRIM = new THREE.MeshStandardMaterial({ color: '#303749', roughness: 0.42, metalness: 0.82 })
+const STRIPE = new THREE.MeshStandardMaterial({ color: '#e9efff', roughness: 0.28, metalness: 0.68 })
+const VENT = new THREE.MeshStandardMaterial({ color: '#090d17', roughness: 0.82, metalness: 0.35 })
+const RIM = new THREE.MeshStandardMaterial({ color: '#b9c4d7', roughness: 0.22, metalness: 1 })
+const BRAKE = new THREE.MeshStandardMaterial({ color: '#f05a3c', roughness: 0.42, metalness: 0.6 })
 
 const BOX = new THREE.BoxGeometry(1, 1, 1)
 const CYL = new THREE.CylinderGeometry(1, 1, 1, 18)
@@ -165,13 +201,140 @@ function box(parent: THREE.Object3D, mat: THREE.Material, w: number, h: number, 
 type BodyShape = { len: number; wid: number; bodyH: number; cabinH: number; cabinLen: number; cabinZ: number; nose: number; clearance: number }
 
 const SHAPES: Record<BodyId, BodyShape> = {
-  sport: { len: 4.3, wid: 1.95, bodyH: 0.52, cabinH: 0.44, cabinLen: 1.5, cabinZ: -0.1, nose: 0.32, clearance: 0.34 },
-  muscle: { len: 4.6, wid: 2.05, bodyH: 0.62, cabinH: 0.5, cabinLen: 1.6, cabinZ: -0.15, nose: 0.4, clearance: 0.38 },
-  suv: { len: 4.6, wid: 2.1, bodyH: 0.85, cabinH: 0.6, cabinLen: 2.1, cabinZ: -0.2, nose: 0.45, clearance: 0.5 },
-  buggy: { len: 4.1, wid: 2.0, bodyH: 0.6, cabinH: 0.5, cabinLen: 1.3, cabinZ: -0.2, nose: 0.35, clearance: 0.55 },
-  hyper: { len: 4.5, wid: 2.0, bodyH: 0.46, cabinH: 0.4, cabinLen: 1.35, cabinZ: -0.05, nose: 0.24, clearance: 0.3 },
-  tank: { len: 4.8, wid: 2.2, bodyH: 0.92, cabinH: 0.5, cabinLen: 1.6, cabinZ: -0.3, nose: 0.5, clearance: 0.46 },
-  hover: { len: 4.4, wid: 2.0, bodyH: 0.5, cabinH: 0.42, cabinLen: 1.45, cabinZ: -0.05, nose: 0.22, clearance: 0.42 },
+  sport: { len: 4.8, wid: 2.0, bodyH: 0.42, cabinH: 0.34, cabinLen: 1.65, cabinZ: -0.42, nose: 0.5, clearance: 0.34 },
+  muscle: { len: 4.9, wid: 2.14, bodyH: 0.5, cabinH: 0.37, cabinLen: 1.7, cabinZ: -0.42, nose: 0.52, clearance: 0.34 },
+  suv: { len: 4.85, wid: 2.18, bodyH: 0.58, cabinH: 0.4, cabinLen: 1.85, cabinZ: -0.32, nose: 0.46, clearance: 0.38 },
+  buggy: { len: 4.65, wid: 2.06, bodyH: 0.46, cabinH: 0.33, cabinLen: 1.42, cabinZ: -0.42, nose: 0.48, clearance: 0.4 },
+  hyper: { len: 4.95, wid: 2.04, bodyH: 0.39, cabinH: 0.32, cabinLen: 1.55, cabinZ: -0.46, nose: 0.58, clearance: 0.31 },
+  tank: { len: 5.0, wid: 2.24, bodyH: 0.62, cabinH: 0.4, cabinLen: 1.55, cabinZ: -0.52, nose: 0.45, clearance: 0.4 },
+  hover: { len: 4.8, wid: 2.04, bodyH: 0.42, cabinH: 0.33, cabinLen: 1.58, cabinZ: -0.42, nose: 0.52, clearance: 0.36 },
+  monster: { len: 5.2, wid: 2.55, bodyH: 0.72, cabinH: 0.52, cabinLen: 1.75, cabinZ: -0.45, nose: 0.42, clearance: 0.62 },
+  harvester: { len: 5.4, wid: 2.35, bodyH: 0.75, cabinH: 0.68, cabinLen: 1.6, cabinZ: -0.65, nose: 0.4, clearance: 0.45 },
+  truck: { len: 5.35, wid: 2.42, bodyH: 0.68, cabinH: 0.55, cabinLen: 1.75, cabinZ: -0.62, nose: 0.44, clearance: 0.44 },
+  quantum: { len: 4.95, wid: 2.22, bodyH: 0.44, cabinH: 0.32, cabinLen: 1.5, cabinZ: -0.42, nose: 0.55, clearance: 0.4 },
+}
+
+/** 以多截面椭圆扫掠出低趴、前窄后宽的超跑式装甲车身。 */
+function aeroShell(shape: BodyShape, baseY: number, material: THREE.Material): THREE.Mesh {
+  const ringSegments = 24
+  const halfH = shape.bodyH * 0.5
+  const centerY = baseY + halfH
+  const stations: [number, number, number][] = [
+    [shape.len * 0.5, 0.035, halfH * 0.12],
+    [shape.len * 0.4, shape.wid * 0.26, halfH * 0.76],
+    [shape.len * 0.22, shape.wid * 0.43, halfH],
+    [0, shape.wid * 0.5, halfH * 0.96],
+    [-shape.len * 0.24, shape.wid * 0.48, halfH * 0.92],
+    [-shape.len * 0.43, shape.wid * 0.36, halfH * 0.76],
+    [-shape.len * 0.5, 0.035, halfH * 0.12],
+  ]
+  const vertices: number[] = []
+  const indices: number[] = []
+  for (const [z, width, height] of stations) {
+    for (let j = 0; j < ringSegments; j += 1) {
+      const a = (j / ringSegments) * Math.PI * 2
+      vertices.push(Math.cos(a) * width, centerY + Math.sin(a) * height, z)
+    }
+  }
+  for (let i = 0; i < stations.length - 1; i += 1) {
+    for (let j = 0; j < ringSegments; j += 1) {
+      const a = i * ringSegments + j
+      const b = (i + 1) * ringSegments + j
+      const c = (i + 1) * ringSegments + ((j + 1) % ringSegments)
+      const d = i * ringSegments + ((j + 1) % ringSegments)
+      indices.push(a, b, c, a, c, d)
+    }
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3))
+  geometry.setIndex(indices)
+  geometry.computeVertexNormals()
+  const mesh = new THREE.Mesh(geometry, material)
+  mesh.castShadow = true
+  mesh.receiveShadow = true
+  return mesh
+}
+
+/** 机翼状装饰鳍：勾勒参考图里的金色刀锋侧翼。 */
+function addAeroFins(root: THREE.Group, shape: BodyShape, baseY: number): void {
+  for (const side of [-1, 1]) {
+    const g = new THREE.BufferGeometry()
+    const x0 = side * shape.wid * 0.2
+    const x1 = side * shape.wid * 0.54
+    const y0 = baseY + shape.bodyH * 0.82
+    const y1 = baseY + shape.bodyH * 0.24
+    const z = shape.len * 0.19
+    g.setAttribute('position', new THREE.Float32BufferAttribute([
+      x0, y0, z - 0.48,
+      x1, y1, z + 0.35,
+      x1 * 0.86, y1 + 0.04, z - 0.58,
+      x0 * 1.12, y1 + 0.08, z - 0.72,
+    ], 3))
+    g.setIndex([0, 1, 2, 0, 2, 3])
+    g.computeVertexNormals()
+    const fin = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#f1c85b', emissive: '#8a5e12', emissiveIntensity: 0.34, roughness: 0.24, metalness: 0.82, side: THREE.DoubleSide }))
+    fin.castShadow = true
+    root.add(fin)
+  }
+}
+
+/** 按车身类别添加参考图中的招牌轮廓与机具细节。 */
+function addSignatureParts(root: THREE.Group, def: CarDef, shape: BodyShape, y: number): void {
+  const red = new THREE.MeshStandardMaterial({ color: '#c92720', roughness: 0.46, metalness: 0.42 })
+  const yellow = GOLD
+  const blue = new THREE.MeshStandardMaterial({ color: '#19bfff', emissive: '#087ec7', emissiveIntensity: 0.8, roughness: 0.25, metalness: 0.6 })
+  const purple = new THREE.MeshStandardMaterial({ color: '#bb72ff', emissive: '#7622ed', emissiveIntensity: 1.2, roughness: 0.22, metalness: 0.65 })
+  if (def.body === 'monster') {
+    box(root, DARK, shape.wid * 1.12, 0.2, 0.3, 0, y + 0.28, shape.len * 0.49)
+    box(root, STEEL, shape.wid * 0.96, 0.13, 0.22, 0, y + 0.45, -shape.len * 0.48)
+    for (const side of [-1, 1]) {
+      box(root, red, 0.11, 0.62, shape.len * 0.58, side * shape.wid * 0.46, y + 0.52, -0.12)
+      for (const z of [-1.4, 1.4]) {
+        const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), HEAD)
+        lamp.position.set(side * 0.42, y + shape.bodyH + 0.35, z)
+        root.add(lamp)
+      }
+    }
+    box(root, DARK, shape.wid * 0.72, 0.1, 0.1, 0, y + shape.bodyH + shape.cabinH * 0.95, shape.cabinZ)
+  }
+  if (def.body === 'harvester') {
+    const z = shape.len * 0.52
+    box(root, red, shape.wid * 1.04, 0.25, 0.32, 0, y + 0.26, z)
+    box(root, yellow, shape.wid * 0.98, 0.12, 0.12, 0, y + 0.12, z + 0.19)
+    for (const side of [-1, 1]) {
+      const guard = box(root, yellow, 0.16, 0.55, 0.22, side * shape.wid * 0.51, y + 0.38, z - 0.02)
+      guard.rotation.z = side * -0.16
+    }
+    for (let i = 0; i < 11; i += 1) {
+      const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.34, 4), STEEL)
+      tooth.rotation.x = Math.PI / 2
+      tooth.position.set((i - 5) * shape.wid * 0.087, y + 0.1, z + 0.23)
+      root.add(tooth)
+    }
+  }
+  if (def.body === 'truck') {
+    box(root, STEEL, shape.wid * 0.76, shape.cabinH * 0.38, shape.cabinLen * 0.38, 0, y + shape.bodyH + shape.cabinH * 0.36, shape.cabinZ + 0.5)
+    box(root, DARK, shape.wid * 0.74, shape.bodyH * 0.54, shape.len * 0.3, 0, y + shape.bodyH * 0.48, -shape.len * 0.27)
+    for (const side of [-1, 1]) {
+      box(root, blue, 0.045, 0.055, shape.len * 0.62, side * shape.wid * 0.48, y + 0.24, -0.05)
+      const coil = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.055, 8, 24), blue)
+      coil.rotation.y = Math.PI / 2
+      coil.position.set(side * shape.wid * 0.51, y + 0.22, shape.cabinZ - 0.1)
+      root.add(coil)
+    }
+  }
+  if (def.body === 'quantum') {
+    for (const side of [-1, 1]) {
+      const blade = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.075, 8, 28), purple)
+      blade.rotation.y = Math.PI / 2
+      blade.position.set(side * (shape.wid * 0.56), y + 0.46, shape.len * 0.12)
+      root.add(blade)
+      for (let i = 0; i < 4; i += 1) {
+        const fin = box(root, purple, 0.12, 0.07, 0.7, side * (shape.wid * 0.56), y + 0.46, shape.len * 0.12)
+        fin.rotation.x = i * Math.PI / 4
+      }
+    }
+  }
 }
 
 /** 径向霓虹光晕贴图（车底灯、技能光环共用）。 */
@@ -198,18 +361,102 @@ export type CarModel = {
   turret: THREE.Group
   muzzle: THREE.Object3D
   wheels: THREE.Object3D[]
+  /** 每帧更新低成本车尾粒子；speed 为当前速度量级，throttle 建议传 0..1。 */
+  updateVfx: (dt: number, speed?: number, throttle?: number) => void
   glow: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
   skillRing: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
   paint: THREE.MeshStandardMaterial
   radius: number
 }
 
+type VfxParticle = { life: number; maxLife: number; vx: number; vy: number; vz: number }
+
+/** 固定容量的局部坐标发光粒子池；所有粒子复用一份 Points/BufferGeometry。 */
+function addCarVfx(root: THREE.Group, def: CarDef, shape: BodyShape): (dt: number, speed?: number, throttle?: number) => void {
+  const style: Record<BodyId, { colors: string[]; rate: number; spread: number }> = {
+    sport: { colors: ['#65f5ff', '#b8ffff'], rate: 0.035, spread: 0.55 },
+    hyper: { colors: ['#48eaff', '#a6ffff'], rate: 0.03, spread: 0.48 },
+    muscle: { colors: ['#ff8a32', '#ffd36a'], rate: 0.045, spread: 0.62 },
+    monster: { colors: ['#ff632e', '#ffc04d'], rate: 0.055, spread: 0.8 },
+    buggy: { colors: ['#d7c18a', '#ffcf68'], rate: 0.045, spread: 0.78 },
+    harvester: { colors: ['#ff8d35', '#ffe19a'], rate: 0.05, spread: 0.72 },
+    truck: { colors: ['#b8d5e8', '#fff0c2'], rate: 0.055, spread: 0.7 },
+    hover: { colors: ['#61f5ff', '#a98aff'], rate: 0.04, spread: 0.56 },
+    quantum: { colors: ['#c06bff', '#f1b7ff'], rate: 0.035, spread: 0.6 },
+    suv: { colors: ['#72dfff', '#d5f4ff'], rate: 0.05, spread: 0.65 },
+    tank: { colors: ['#ff873b', '#ffd16b'], rate: 0.06, spread: 0.72 },
+  }
+  const preset = style[def.body]
+  const capacity = 24
+  const positions = new Float32Array(capacity * 3)
+  const colors = new Float32Array(capacity * 3)
+  const sizes = new Float32Array(capacity)
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3).setUsage(THREE.DynamicDrawUsage))
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3).setUsage(THREE.DynamicDrawUsage))
+  geometry.setAttribute('size', new THREE.BufferAttribute(sizes, 1).setUsage(THREE.DynamicDrawUsage))
+  // PointsMaterial 无 per-point size，使用共享 ShaderMaterial 做简单柔边圆点。
+  const material = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexColors: true,
+    uniforms: {},
+    vertexShader: 'attribute float size; varying vec3 vColor; void main(){ vColor=color; vec4 mv=modelViewMatrix*vec4(position,1.0); gl_PointSize=size*(180.0/-mv.z); gl_Position=projectionMatrix*mv; }',
+    fragmentShader: 'varying vec3 vColor; void main(){ float d=length(gl_PointCoord-vec2(0.5)); if(d>0.5) discard; float a=1.0-smoothstep(0.12,0.5,d); gl_FragColor=vec4(vColor,a); }',
+  })
+  const points = new THREE.Points(geometry, material)
+  points.frustumCulled = false
+  points.renderOrder = 2
+  root.add(points)
+  const particles: VfxParticle[] = Array.from({ length: capacity }, () => ({ life: 0, maxLife: 0, vx: 0, vy: 0, vz: 0 }))
+  const palette = preset.colors.map(color => new THREE.Color(color))
+  let emitClock = 0
+  let cursor = 0
+  const rearZ = -shape.len * 0.52
+  const intensity = (p: VfxParticle) => Math.max(0, p.life / Math.max(p.maxLife, 0.001))
+
+  return (dt: number, speed = 0, throttle = 0) => {
+    const step = Math.min(Math.max(dt, 0), 0.1)
+    const drive = THREE.MathUtils.clamp(Math.max(Math.abs(speed) / 12, throttle), 0, 1)
+    // 静止展示也保留极轻微的粒子，战斗中则随速度/油门增强。
+    const activity = 0.12 + drive * 0.88
+    emitClock += step * activity
+    while (emitClock >= preset.rate) {
+      emitClock -= preset.rate
+      const p = particles[cursor]
+      const i = cursor
+      cursor = (cursor + 1) % capacity
+      p.life = p.maxLife = 0.34 + Math.random() * 0.42
+      positions[i * 3] = (Math.random() - 0.5) * shape.wid * 0.68
+      positions[i * 3 + 1] = shape.clearance * 0.42 + Math.random() * 0.18
+      positions[i * 3 + 2] = rearZ
+      const c = palette[(Math.random() * palette.length) | 0]
+      colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b
+      p.vx = (Math.random() - 0.5) * preset.spread
+      p.vy = 0.15 + Math.random() * 0.55
+      p.vz = -(0.9 + drive * 2.1 + Math.random() * 0.8)
+    }
+    for (let i = 0; i < capacity; i += 1) {
+      const p = particles[i]
+      if (p.life > 0) {
+        p.life -= step
+        positions[i * 3] += p.vx * step
+        positions[i * 3 + 1] += p.vy * step
+        positions[i * 3 + 2] += p.vz * step
+        p.vy -= step * 0.45
+      }
+      sizes[i] = p.life > 0 ? (0.11 + 0.18 * intensity(p)) : 0
+    }
+    geometry.attributes.position.needsUpdate = true
+    geometry.attributes.color.needsUpdate = true
+    geometry.attributes.size.needsUpdate = true
+  }
+}
+
 /** 车顶炮塔与专属武器外观。 */
 function buildWeapon(def: CarDef, parent: THREE.Group, shape: BodyShape): { turret: THREE.Group; muzzle: THREE.Object3D } {
   const turret = new THREE.Group()
-  turret.position.set(0, shape.bodyH + shape.cabinH + 0.24, shape.cabinZ - 0.1)
+  turret.position.set(0, shape.bodyH + shape.cabinH * 0.8 + 0.12, shape.cabinZ - 0.1)
   parent.add(turret)
-  const baseMat = new THREE.MeshStandardMaterial({ color: '#2a2f42', roughness: 0.4, metalness: 0.85 })
+  const baseMat = new THREE.MeshStandardMaterial({ color: '#342c4d', emissive: '#160c27', emissiveIntensity: 0.16, roughness: 0.48, metalness: 0.72 })
   const w = WEAPONS[def.weapon]
   const glow = new THREE.MeshStandardMaterial({ color: w.color, emissive: w.color, emissiveIntensity: 2.6, roughness: 0.3 })
   const dome = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.5, 0.28, 12), baseMat)
@@ -327,7 +574,7 @@ function buildWheels(root: THREE.Group, shape: BodyShape, rim: Customization['ri
       ? new THREE.MeshStandardMaterial({ color: '#d6dcf0', roughness: 0.2, metalness: 1 })
       : rim === 'offroad'
         ? new THREE.MeshStandardMaterial({ color: '#5a5f70', roughness: 0.8, metalness: 0.4 })
-        : new THREE.MeshStandardMaterial({ color: '#aeb7cc', roughness: 0.25, metalness: 1 })
+        : new THREE.MeshStandardMaterial({ color: '#e8c15c', roughness: 0.22, metalness: 1 })
   const axleX = shape.wid / 2 - 0.05
   const axleZ = shape.len / 2 - 0.85
   for (const [x, z] of [[-axleX, axleZ], [axleX, axleZ], [-axleX, -axleZ], [axleX, -axleZ]]) {
@@ -452,38 +699,56 @@ function decalTexture(kind: Customization['decal']): THREE.Texture | null {
 export function buildCar(def: CarDef, custom: Customization, castShadow = true): CarModel {
   const root = new THREE.Group()
   const shape = SHAPES[def.body]
-  const paint = new THREE.MeshStandardMaterial({ color: custom.paint, roughness: 0.32, metalness: 0.65 })
+  const paint = new THREE.MeshStandardMaterial({ color: custom.paint, roughness: 0.2, metalness: 0.88 })
   const y = shape.clearance
   const neonColor = new THREE.Color(custom.neon)
 
-  // 主体、底盘与前后包围
-  box(root, paint, shape.wid, shape.bodyH, shape.len, 0, y + shape.bodyH / 2, 0)
-  box(root, DARK, shape.wid * 1.01, 0.16, shape.len * 0.98, 0, y - 0.02, 0)
-  box(root, DARK, shape.wid * 0.96, 0.12, 0.42, 0, y + 0.04, shape.len / 2 - 0.05)
-  box(root, DARK, shape.wid * 0.96, 0.2, 0.36, 0, y + 0.06, -shape.len / 2 + 0.06)
-  // 引擎盖与前脸楔形
-  box(root, paint, shape.wid * 0.92, shape.nose * 0.5, shape.len * 0.26, 0, y + shape.bodyH - shape.nose * 0.18, shape.len * 0.3)
-  // 座舱
-  const cabin = box(root, GLASS, shape.wid * 0.72, shape.cabinH, shape.cabinLen, 0, y + shape.bodyH + shape.cabinH / 2 - 0.02, shape.cabinZ)
-  cabin.scale.x = shape.wid * 0.72
-  box(root, paint, shape.wid * 0.76, 0.1, shape.cabinLen * 0.92, 0, y + shape.bodyH + shape.cabinH - 0.02, shape.cabinZ)
-  // 侧裙
-  for (const x of [-shape.wid / 2, shape.wid / 2]) {
-    box(root, DARK, 0.1, 0.12, shape.len * 0.6, x, y + 0.02, 0)
-    const strip = new THREE.Mesh(BOX, new THREE.MeshStandardMaterial({ color: neonColor, emissive: neonColor, emissiveIntensity: 2 }))
-    strip.scale.set(0.04, 0.035, shape.len * 0.55)
-    strip.position.set(x, y - 0.02, 0)
-    root.add(strip)
+  // 低趴流线主壳、暗色底盘与椭圆座舱
+  root.add(aeroShell(shape, y, paint))
+  box(root, DARK, shape.wid * 0.82, 0.13, shape.len * 0.82, 0, y + 0.03, 0)
+  const cabin = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), GLASS)
+  cabin.scale.set(shape.wid * 0.34, shape.cabinH * 0.52, shape.cabinLen * 0.55)
+  cabin.position.set(0, y + shape.bodyH * 0.83 + shape.cabinH * 0.42, shape.cabinZ)
+  cabin.castShadow = true
+  root.add(cabin)
+  // 座舱金色脊线与引擎盖双金线
+  const canopySpine = new THREE.Mesh(BOX, GOLD)
+  canopySpine.scale.set(0.055, 0.035, shape.cabinLen * 0.78)
+  canopySpine.position.set(0, cabin.position.y + shape.cabinH * 0.48, shape.cabinZ)
+  root.add(canopySpine)
+  for (const x of [-shape.wid * 0.19, shape.wid * 0.19]) {
+    const stripe = new THREE.Mesh(BOX, GOLD)
+    stripe.scale.set(0.045, 0.022, shape.len * 0.3)
+    stripe.position.set(x, y + shape.bodyH * 0.91, shape.len * 0.25)
+    root.add(stripe)
   }
-  // 灯组
-  for (const x of [-shape.wid * 0.32, shape.wid * 0.32]) {
-    box(root, HEAD, 0.34, 0.1, 0.08, x, y + shape.bodyH - 0.1, shape.len / 2 - 0.02)
-    box(root, TAIL, 0.4, 0.09, 0.06, x, y + shape.bodyH - 0.08, -shape.len / 2 + 0.01)
+  // 赛车引擎盖中线、通风口与侧面装甲分缝：共用基础几何和材质，不生成贴图。
+  box(root, STRIPE, 0.075, 0.024, shape.len * 0.34, 0, y + shape.bodyH * 0.93, shape.len * 0.25)
+  for (const x of [-shape.wid * 0.29, shape.wid * 0.29]) {
+    box(root, VENT, shape.wid * 0.14, 0.025, 0.3, x, y + shape.bodyH * 0.94, shape.len * 0.08)
+    const armor = box(root, TRIM, 0.045, shape.bodyH * 0.38, shape.len * 0.46, x * 1.62, y + shape.bodyH * 0.45, -0.04)
+    armor.castShadow = false
   }
-  // 保险杠霓虹条
+  addAeroFins(root, shape, y)
+  addSignatureParts(root, def, shape, y)
+  // 纤薄侧裙与前后灯组
+  for (const side of [-1, 1]) {
+    const skirt = box(root, GOLD, 0.075, 0.055, shape.len * 0.48, side * shape.wid * 0.45, y + 0.1, -0.04)
+    skirt.castShadow = false
+  }
+  for (const x of [-shape.wid * 0.34, shape.wid * 0.34]) {
+    const headlamp = box(root, HEAD, 0.34, 0.07, 0.06, x, y + shape.bodyH * 0.62, shape.len * 0.47)
+    headlamp.rotation.y = x < 0 ? -0.18 : 0.18
+    box(root, TAIL, 0.32, 0.06, 0.05, x * 0.9, y + shape.bodyH * 0.62, -shape.len * 0.47)
+  }
+  // 清晰的前格栅与贯穿式后灯，强化前后识别和量产赛车观感。
+  box(root, VENT, shape.wid * 0.32, 0.11, 0.035, 0, y + shape.bodyH * 0.4, shape.len * 0.485)
+  box(root, TAIL, shape.wid * 0.52, 0.045, 0.035, 0, y + shape.bodyH * 0.66, -shape.len * 0.485)
+  const frontLip = box(root, GOLD, shape.wid * 0.72, 0.055, 0.18, 0, y + 0.12, shape.len * 0.43)
+  frontLip.rotation.x = -0.12
   const bar = new THREE.Mesh(BOX, new THREE.MeshStandardMaterial({ color: neonColor, emissive: neonColor, emissiveIntensity: 2.4 }))
-  bar.scale.set(shape.wid * 0.7, 0.05, 0.06)
-  bar.position.set(0, y + 0.08, shape.len / 2 + 0.02)
+  bar.scale.set(shape.wid * 0.62, 0.045, 0.045)
+  bar.position.set(0, y + 0.07, shape.len * 0.46)
   root.add(bar)
 
   buildSpoiler(root, custom.spoiler, shape)
@@ -506,7 +771,28 @@ export function buildCar(def: CarDef, custom: Customization, castShadow = true):
       })()
     : buildWheels(root, shape, custom.rim, custom.neon)
 
+  // 金色轮拱圈把战斗轮胎融合进跑车式翼子板。
+  if (def.body !== 'hover') {
+    const radius = shape.clearance * 0.92 * 1.12
+    const z = shape.len / 2 - 0.85
+    for (const side of [-1, 1]) for (const front of [-1, 1]) {
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.035, 6, 24), GOLD)
+      arch.rotation.y = Math.PI / 2
+      arch.position.set(side * (shape.wid / 2 - 0.05), shape.clearance * 0.92, front * z)
+      root.add(arch)
+    }
+    // 轮心与制动卡钳采用共享几何/材质，细节随车体宽度自然适配。
+    for (const side of [-1, 1]) for (const front of [-1, 1]) {
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.375, 12), RIM)
+      hub.rotation.z = Math.PI / 2
+      hub.position.set(side * (shape.wid / 2 - 0.05), shape.clearance * 0.92, front * z)
+      root.add(hub)
+      box(root, BRAKE, 0.07, 0.16, 0.11, side * (shape.wid / 2 - 0.05), shape.clearance * 0.92, front * z + 0.14)
+    }
+  }
+
   const { turret, muzzle } = buildWeapon(def, root, shape)
+  const updateVfx = addCarVfx(root, def, shape)
 
   // 车底霓虹光晕
   const glow = new THREE.Mesh(
@@ -537,5 +823,5 @@ export function buildCar(def: CarDef, custom: Customization, castShadow = true):
   }
 
   if (!castShadow) root.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) m.castShadow = false })
-  return { root, turret, muzzle, wheels, glow, skillRing, paint, radius: shape.wid * 0.62 }
+  return { root, turret, muzzle, wheels, updateVfx, glow, skillRing, paint, radius: shape.wid * 0.62 }
 }

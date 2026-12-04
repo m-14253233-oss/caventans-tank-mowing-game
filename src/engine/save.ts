@@ -39,19 +39,33 @@ export type SaveData = {
   missions: Missions
   stats: Stats
   dailyGiftAt: number
+  vipDailyAt: number
+  vipPackAt: number
   adAt: number
   quality: Quality
   musicVolume: number
   sfxVolume: number
   muted: boolean
   reducedMotion: boolean
+  touchVibration: boolean
+  touchSfx: boolean
 }
 
 export const SAVE_KEY = 'neon_hunt.save.v2'
 export const DEFAULT_CAR = 'anvil'
+const STOCK_PAINTS: Record<string, string> = {
+  anvil: '#7046d8', gale: '#5140c9', scorpio: '#8050df', thunder: '#5733bd',
+  phantom: '#8b45f5', magma: '#6938b5', aether: '#4a2ca5', abyss: '#361c78',
+  'aurora-1': '#eef8ff', 'crusher-king': '#d92d27', 'laser-hunter': '#087ec7',
+  'flame-reaper': '#e63b19', 'tesla-storm': '#d8e7f7', 'quantum-reaper': '#7b35e8',
+}
+const LEGACY_STOCK_PAINTS: Record<string, string> = {
+  anvil: '#ff5c78', gale: '#7ef9ff', scorpio: '#ffb020', thunder: '#9d7bff',
+  phantom: '#ff3df0', magma: '#ff7a1a', aether: '#4dffd2', abyss: '#8a2bff',
+}
 
 export function defaultCustomization(paint: string): Customization {
-  return { paint, rim: 'sport', roof: 'none', spoiler: 'none', neon: '#4dffd2', decal: 'none' }
+  return { paint, rim: 'sport', roof: 'none', spoiler: 'none', neon: '#e8c15c', decal: 'none' }
 }
 
 export function todayKey(now = Date.now()): string {
@@ -74,12 +88,16 @@ export function defaultSave(now = Date.now()): SaveData {
     missions: { date: todayKey(now), progress: {}, claimed: [] },
     stats: { kills: 0, bosses: 0, battles: 0, onlineBattles: 0, coinsEarned: 0, upgrades: 0, bestCombo: 0 },
     dailyGiftAt: 0,
+    vipDailyAt: 0,
+    vipPackAt: 0,
     adAt: 0,
     quality: 'high',
     musicVolume: 0.55,
     sfxVolume: 0.8,
     muted: false,
     reducedMotion: false,
+    touchVibration: true,
+    touchSfx: true,
   }
 }
 
@@ -87,7 +105,7 @@ const clamp01 = (v: unknown, fallback: number) => (typeof v === 'number' && Numb
 const num = (v: unknown, fallback: number, min = 0, max = Number.MAX_SAFE_INTEGER) =>
   typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : fallback
 const obj = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {})
-const RARITY_IDS = ['anvil', 'gale', 'scorpio', 'thunder', 'phantom', 'magma', 'aether', 'abyss']
+const RARITY_IDS = ['anvil', 'gale', 'scorpio', 'thunder', 'phantom', 'magma', 'aether', 'abyss', 'aurora-1', 'crusher-king', 'laser-hunter', 'flame-reaper', 'tesla-storm', 'quantum-reaper']
 
 function parseCustom(raw: unknown, paint: string): Customization {
   const d = defaultCustomization(paint)
@@ -129,7 +147,15 @@ export function parseSave(raw: string | null, now = Date.now()): SaveData {
   const custom: Record<string, Customization> = {}
   for (const id of owned) {
     upgrades[id] = parseUpgrades(upgradesRaw[id])
-    custom[id] = parseCustom(customRaw[id], '#ff5c78')
+    const item = parseCustom(customRaw[id], STOCK_PAINTS[id] ?? STOCK_PAINTS[DEFAULT_CAR])
+    // 迁移旧版本的原厂默认色；仅当整个改装仍是原厂状态时更换，保留玩家真正改过的涂装与配件。
+    const oldPaint = LEGACY_STOCK_PAINTS[id]
+    if (oldPaint && item.paint.toLowerCase() === oldPaint && item.neon.toLowerCase() === '#4dffd2'
+      && item.rim === 'sport' && item.roof === 'none' && item.spoiler === 'none' && item.decal === 'none') {
+      item.paint = STOCK_PAINTS[id]
+      item.neon = '#e8c15c'
+    }
+    custom[id] = item
   }
   const levelStars: Record<string, number> = {}
   const levelBest: Record<string, number> = {}
@@ -170,12 +196,16 @@ export function parseSave(raw: string | null, now = Date.now()): SaveData {
       bestCombo: num(statsRaw.bestCombo, 0),
     },
     dailyGiftAt: num(data.dailyGiftAt, 0),
+    vipDailyAt: num(data.vipDailyAt, 0),
+    vipPackAt: num(data.vipPackAt, 0),
     adAt: num(data.adAt, 0),
     quality: data.quality === 'low' || data.quality === 'medium' || data.quality === 'high' ? data.quality : base.quality,
     musicVolume: clamp01(data.musicVolume, base.musicVolume),
     sfxVolume: clamp01(data.sfxVolume, base.sfxVolume),
     muted: data.muted === true,
     reducedMotion: data.reducedMotion === true,
+    touchVibration: data.touchVibration === undefined ? base.touchVibration : data.touchVibration === true,
+    touchSfx: data.touchSfx === undefined ? base.touchSfx : data.touchSfx === true,
   }
 }
 
@@ -199,7 +229,7 @@ export class SaveStore {
   private ensureOwned(): void {
     for (const id of this.data.owned) {
       if (!this.data.upgrades[id]) this.data.upgrades[id] = { speed: 1, attack: 1, armor: 1 }
-      if (!this.data.custom[id]) this.data.custom[id] = defaultCustomization('#ff5c78')
+      if (!this.data.custom[id]) this.data.custom[id] = defaultCustomization(STOCK_PAINTS[id] ?? STOCK_PAINTS[DEFAULT_CAR])
     }
   }
 

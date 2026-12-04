@@ -8,11 +8,17 @@ export class TouchControls {
   private stickId: number | null = null
   private readonly knob: HTMLElement
   private readonly zone: HTMLElement
-  private readonly radius = 52
+  private readonly radius: number
 
-  constructor(root: HTMLElement, private readonly input: Input, private readonly active: () => boolean) {
+  constructor(
+    root: HTMLElement,
+    private readonly input: Input,
+    private readonly active: () => boolean,
+    private readonly onButtonPress: (action: 'jump' | 'sprint' | 'interact') => void = () => {},
+  ) {
     this.zone = root.querySelector<HTMLElement>('.stick-zone')!
     this.knob = this.zone.querySelector<HTMLElement>('.stick-knob')!
+    this.radius = this.zone.clientWidth * 0.37
     const enable = () => document.body.classList.add('has-touch')
     if (matchMedia('(pointer: coarse)').matches) enable()
     window.addEventListener('touchstart', enable, { once: true, passive: true })
@@ -58,6 +64,7 @@ export class TouchControls {
         e.preventDefault()
         button.classList.add('is-down')
         this.input.setTouchButton(action, true)
+        this.onButtonPress(action)
       }
       const up = (e: PointerEvent) => {
         e.preventDefault()
