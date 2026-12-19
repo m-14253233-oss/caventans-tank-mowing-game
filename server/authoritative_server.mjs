@@ -14,8 +14,8 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer, WebSocket } from 'ws';
 
 const MARKER = 'neon-hunt-v1';
-const HOST = process.env.HOST || '127.0.0.1';
-const PORT = Number(process.env.PORT || 8787);
+const HOST = '0.0.0.0';
+const PORT = Number(process.env.PORT ?? 8787);
 const STATIC_ROOT = resolve(process.env.STATIC_ROOT || join(dirname(fileURLToPath(import.meta.url)), '../dist'));
 const TICK_HZ = 20;
 const SNAPSHOT_HZ = 10;
@@ -64,7 +64,10 @@ const rooms = new Map();
 const MAX_ROOMS = 128;
 const MAX_CLIENTS = 256;
 const MAX_BUFFERED_BYTES = 96 * 1024;
-const allowedOrigins = new Set((process.env.ALLOWED_ORIGINS || '').split(',').map(v => v.trim()).filter(Boolean));
+const allowedOrigins = new Set([
+  'https://m-14253233-oss.github.io',
+  ...(process.env.ALLOWED_ORIGINS || '').split(',').map(v => v.trim()).filter(Boolean),
+]);
 if (!Number.isInteger(PORT) || PORT < 0 || PORT > 65535) throw new Error('Invalid PORT');
 
 const finite = v => typeof v === 'number' && Number.isFinite(v);

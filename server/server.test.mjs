@@ -196,6 +196,30 @@ test('shooting kills monsters, awards coins and updates the leaderboard', { time
   }
 });
 
+test('healthz and GitHub Pages origin connect through /ws', { timeout: 20000 }, async () => {
+  const { child, port, url } = await startServer();
+  try {
+    const health = await fetch(`http://127.0.0.1:${port}/healthz`);
+    assert.equal(health.status, 200);
+    assert.equal((await health.json()).ok, true);
+
+    const ws = new WebSocket(`${url}?room=HEALTH`, { origin: 'https://m-14253233-oss.github.io' });
+    const welcome = await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('GitHub Pages WebSocket timeout')), 5000);
+      ws.once('message', bytes => {
+        clearTimeout(timer);
+        resolve(JSON.parse(bytes.toString()));
+      });
+      ws.once('error', reject);
+    });
+    assert.equal(welcome.type, 'welcome');
+    assert.equal(welcome.marker, 'neon-hunt-v1');
+    ws.close();
+  } finally {
+    child.kill();
+  }
+});
+
 test('resume token restores the seat, invalid tokens are spectators', { timeout: 20000 }, async () => {
   const { child, url } = await startServer();
   const clients = [];

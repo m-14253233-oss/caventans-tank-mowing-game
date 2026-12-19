@@ -52,6 +52,21 @@ PORT=8787 ALLOWED_ORIGINS=http://127.0.0.1:3000,http://localhost:3000 node autho
 `public/multiplayer/bootstrap.json` 中的 `signalingUrl`，未配置时联机入口会提示“暂不可用”，
 单机玩法不受影响。房间服务细节见 [server/README.md](server/README.md)。
 
+## Railway 部署
+
+仓库已包含 `railway.json`，Railway 会启动 `npm --prefix server start` 并探测 `/healthz`。
+服务器固定监听 `0.0.0.0`，端口读取 Railway 的 `PORT`。
+
+1. 在 Railway 新建服务并连接本仓库根目录。
+2. 部署后设置公开域名，并在 Railway Variables 设置：
+   `ALLOWED_ORIGINS=https://m-14253233-oss.github.io`
+3. 在 GitHub 仓库的 Settings → Secrets and variables → Actions → Variables 中添加：
+   `GAME_MULTIPLAYER_SIGNALING_URL=wss://<Railway域名>/ws`
+4. 重新运行 GitHub Pages 部署工作流。
+
+健康检查：`https://<Railway域名>/healthz` 应返回 `{"ok":true,...}`。
+WebSocket：`wss://<Railway域名>/ws?room=ROOM` 应可升级连接。
+
 ## 目录
 
 ```

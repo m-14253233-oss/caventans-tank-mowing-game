@@ -36,6 +36,7 @@ jobs:
         run: pnpm build:pages
         env:
           GITHUB_PAGES: 'true'
+          GAME_MULTIPLAYER_SIGNALING_URL: ${{ vars.GAME_MULTIPLAYER_SIGNALING_URL }}
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
