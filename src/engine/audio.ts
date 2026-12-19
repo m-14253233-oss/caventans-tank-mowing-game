@@ -1,22 +1,22 @@
 /**
  * Web Audio 混音器：音乐、音效与引擎循环三条总线。
  * 浏览器只允许在用户手势后播放音频，所以第一次点击/按键时调用 `unlock()`。
- * 音效由 Manus 生成并登记在项目存储中；加载失败时退回合成音，保证任何设备都有反馈。
+ * 音效作为项目静态资源随站点部署；加载失败时退回合成音，保证任何设备都有反馈。
  */
-const STORAGE = '/manus-storage/public/game/sha256'
+const AUDIO = `${import.meta.env.BASE_URL}game-assets/`
 const FILES = {
-  cannon: `${STORAGE}/97d97b2df6a4909b3adaf7cc8d6dd1152e25a6cb4e477902c18ddb0614c2151b.mp3`,
-  laser: `${STORAGE}/4170b4e7407637ac533eec9dfa43045ce0939ed5ea2fe077c85a89d6e95b7672.mp3`,
-  hit: `${STORAGE}/d21b4527d42ad7d777f5517fabc85f84af2ba24785a6b0fa6296be055d7ba42d.mp3`,
-  explode: `${STORAGE}/14c466ec34c212b253a4317fed41df3e0da528a6ac7702e2debbe860fac377fe.mp3`,
-  coin: `${STORAGE}/fbc0a9bcbfbad9cd27555d5be319a8d2b6f8c2e218101bc679608b88a948b182.mp3`,
-  levelup: `${STORAGE}/f37a80570a35f12302ff72112bbfea7f0af116dc2cb7f0ffdb5ced6fe2889a84.mp3`,
-  engine: `${STORAGE}/c16f7bf25034166f1fa5c55b7bd4b46844888aeb8f435d0760e3acaddcadd384.mp3`,
-  boss: `${STORAGE}/54a7abdcaae1f6df2661d31a1ae0131ab8eb392c537a5ca1563906c9c9db7d11.mp3`,
-  ui: `${STORAGE}/1bc1474ee15f6f5a100216ccccff57f9fbdf4255b39f07cfefbe420ad7beea97.mp3`,
-  dash: `${STORAGE}/b0ec356c369db567ebe66129cbdfd41079c701e4c6b7eb22699e5b06d323e451.mp3`,
-  hurt: `${STORAGE}/a328772cbd5a2828177530dcaa1000309856aa4857ff46b53f3f694b6cedfae8.mp3`,
-  bgm: `${STORAGE}/8b5dc26efb9d9c2b40e8fa667a150d617f42bf5c9d5da916b8893f4914a0a3f4.mp3`,
+  cannon: `${AUDIO}97d97b2df6a4909b3adaf7cc8d6dd1152e25a6cb4e477902c18ddb0614c2151b.mp3`,
+  laser: `${AUDIO}4170b4e7407637ac533eec9dfa43045ce0939ed5ea2fe077c85a89d6e95b7672.mp3`,
+  hit: `${AUDIO}d21b4527d42ad7d777f5517fabc85f84af2ba24785a6b0fa6296be055d7ba42d.mp3`,
+  explode: `${AUDIO}14c466ec34c212b253a4317fed41df3e0da528a6ac7702e2debbe860fac377fe.mp3`,
+  coin: `${AUDIO}fbc0a9bcbfbad9cd27555d5be319a8d2b6f8c2e218101bc679608b88a948b182.mp3`,
+  levelup: `${AUDIO}f37a80570a35f12302ff72112bbfea7f0af116dc2cb7f0ffdb5ced6fe2889a84.mp3`,
+  engine: `${AUDIO}c16f7bf25034166f1fa5c55b7bd4b46844888aeb8f435d0760e3acaddcadd384.mp3`,
+  boss: `${AUDIO}54a7abdcaae1f6df2661d31a1ae0131ab8eb392c537a5ca1563906c9c9db7d11.mp3`,
+  ui: `${AUDIO}1bc1474ee15f6f5a100216ccccff57f9fbdf4255b39f07cfefbe420ad7beea97.mp3`,
+  dash: `${AUDIO}b0ec356c369db567ebe66129cbdfd41079c701e4c6b7eb22699e5b06d323e451.mp3`,
+  hurt: `${AUDIO}a328772cbd5a2828177530dcaa1000309856aa4857ff46b53f3f694b6cedfae8.mp3`,
+  bgm: `${AUDIO}8b5dc26efb9d9c2b40e8fa667a150d617f42bf5c9d5da916b8893f4914a0a3f4.mp3`,
 } as const
 
 export type SfxName = keyof typeof FILES | 'win' | 'lose' | 'join' | 'count' | 'go' | 'skill' | 'waveStart' | 'waveClear' | 'bossDie' | 'heavy'

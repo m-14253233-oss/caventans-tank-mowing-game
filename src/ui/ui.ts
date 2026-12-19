@@ -479,7 +479,7 @@ export class Ui {
       </div>
       <div class="side-card ad-card">
         <span class="ad-badge">NEON RUSH</span>
-        <video class="ad-card-video" src="/video/vip-ad.mp4" autoplay muted loop playsinline preload="metadata" aria-label="NEON RUSH 霓虹战车广告预览"></video>
+        <video class="ad-card-video" src="${import.meta.env.BASE_URL}video/vip-ad.mp4" autoplay muted loop playsinline preload="metadata" aria-label="NEON RUSH 霓虹战车广告预览"></video>
         <b>专属广告 · 看片领金币</b>
         <p>观看一段 15 秒的品牌广告，立即获得 ${180} 金币。</p>
         <button class="btn btn-small" data-action="watch-ad" ${adReady ? '' : 'disabled'}>${adReady ? '观看广告' : '稍后再来'}</button>
@@ -628,7 +628,7 @@ export class Ui {
       </div>
       <div class="result-coins">${ICON.coin}<b>+${formatCoins(result.coins)}</b><span>本局金币</span></div>
       <div class="vip-result-ad${vip ? ' is-member' : ''}">
-        <video class="vip-ad-video" src="/video/vip-ad.mp4" controls autoplay muted loop playsinline preload="auto" aria-label="15 秒 VIP 战车推广广告"></video>
+        <video class="vip-ad-video" src="${import.meta.env.BASE_URL}video/vip-ad.mp4" controls autoplay muted loop playsinline preload="auto" aria-label="15 秒 VIP 战车推广广告"></video>
         <div class="vip-result-copy"><span>${vip ? 'VIP 车手专属补给' : '赛后专属推荐 · VIP'}</span><b>${vip ? '每日签到，补满金币再出发' : '解锁 VIP 专属战车改装'}</b><p>${vip ? `会员每日签到可领取 ${MONTHLY.daily} 金币，记得来车库领取。` : `珍藏涂装、能量灯和整车套装，还有 VIP 专属战车；每日签到可领 ${MONTHLY.daily} 金币。`}</p></div>
         <div class="vip-result-actions">${vip
           ? `<button class="btn btn-small btn-primary" data-action="claim-vip-daily" ${vipCheckedToday ? 'disabled' : ''}>${vipCheckedToday ? '今日已签到' : `领取 +${MONTHLY.daily} 金币`}</button>`
@@ -674,7 +674,7 @@ export class Ui {
     this.modal(`<div class="ad-modal">
       <span class="ad-brand">NEON RUSH</span>
       <h2 class="modal-title">霓虹狂飙</h2>
-      <video class="reward-ad-video" src="/video/vip-ad.mp4" autoplay muted playsinline preload="auto" aria-label="NEON RUSH 15 秒品牌广告"></video>
+      <video class="reward-ad-video" src="${import.meta.env.BASE_URL}video/vip-ad.mp4" autoplay muted playsinline preload="auto" aria-label="NEON RUSH 15 秒品牌广告"></video>
       <div class="ad-playback-controls"><button class="btn btn-small btn-ghost" data-action="toggle-ad-sound">开启声音</button><div class="ad-playback-fallback" hidden><button class="btn btn-small" data-action="play-reward-ad">点击播放广告</button></div></div>
       <p class="ad-note" aria-live="polite">完整观看视频后即可领取金币。</p>
       <div class="ad-foot"><span class="ad-timer">广告剩余 <b>15</b> 秒</span><button class="btn btn-small" data-action="claim-ad" disabled>领取 ${reward} 金币</button></div>

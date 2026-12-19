@@ -29,11 +29,11 @@ function multiplayerBootstrap(signalingUrl: string | undefined): Plugin {
 
 // Relative base keeps production output portable; the Session owns preview HOST/PORT.
 export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, '.', ['HOST', 'PORT', 'GAME_MULTIPLAYER_'])
+  const env = loadEnv(mode, '.', ['HOST', 'PORT', 'GAME_MULTIPLAYER_', 'GITHUB_PAGES'])
   const port = Number(env.PORT ?? 3000)
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid PORT')
   return {
-    base: './',
+    base: env.GITHUB_PAGES === 'true' ? '/caventans-tank-mowing-game/' : './',
     plugins: [manusGameTuning(), multiplayerBootstrap(env.GAME_MULTIPLAYER_SIGNALING_URL)],
     server: {
       host: env.HOST ?? '127.0.0.1', port, strictPort: true,

@@ -184,7 +184,7 @@ body.in-battle .topbar { display: none; }
   background:
     linear-gradient(90deg, rgba(5, 7, 18, 0.18) 0%, rgba(5, 7, 18, 0.04) 42%, rgba(5, 7, 18, 0.55) 70%, rgba(5, 7, 18, 0.8) 100%),
     linear-gradient(180deg, rgba(5, 5, 13, 0.35), transparent 42%, rgba(5, 5, 13, 0.34)),
-    url('/manus-storage/public/game/sha256/f23849562e8bbd63c1d88094a4a7fb8c2690ababe7da0e928d00e1be8d7cf806.jpg') center / cover no-repeat;
+    url('../assets/home-racetrack.jpg') center / cover no-repeat;
 }
 .screen-title > * { position: relative; z-index: 1; }
 .title-hero { flex: 1 1 auto; max-width: 720px; padding-bottom: 34px; }

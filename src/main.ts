@@ -17,7 +17,8 @@ import { inviteUrl, loadResume, resolveRoom, socketUrl, storeResume, writeRoom }
 import { TouchControls } from './ui/touch'
 import { Ui, type HudView, type OnlineView, type Screen } from './ui/ui'
 
-const BOSS_URL = '/manus-storage/public/game/sha256/ebc458d04be388914baa3a1d63bbc067bf41e0cbf4897c57d602ab5f7ac78c98.glb'
+const GAME_ASSETS = `${import.meta.env.BASE_URL}game-assets/`
+const BOSS_URL = `${GAME_ASSETS}ebc458d04be388914baa3a1d63bbc067bf41e0cbf4897c57d602ab5f7ac78c98.glb`
 const POSE_INTERVAL_MS = 33
 const PING_INTERVAL_MS = 1000
 
@@ -34,20 +35,20 @@ async function boot(): Promise<void> {
   void import('three/examples/jsm/loaders/GLTFLoader.js').then(async ({ GLTFLoader }) => {
     const loader = new GLTFLoader()
     const models = await Promise.all([
-      loader.loadAsync('/manus-storage/public/game/sha256/8bef849e1c35c31b296a85bbab4ae53937656397f11c7ced9b5ce0166110d170.glb').then(g => ['aurora-1', g.scene] as const),
-      loader.loadAsync('/manus-storage/public/game/sha256/142ac26287f83858a6a422dd58c73f6d92e72fa80692083b9aaf87d82f713395.glb').then(g => ['crusher-king', g.scene] as const),
-      loader.loadAsync('/manus-storage/public/game/sha256/37482e34857c840e58546dbf7af6f93a712936a9d7c389f1c66ba33d7063c85c.glb').then(g => ['laser-hunter', g.scene] as const),
-      loader.loadAsync('/manus-storage/public/game/sha256/1c69a671d2c53167602ae9d81c1dbb7e97c3aa36391d2fe434e7442b821722cb.glb').then(g => ['flame-reaper', g.scene] as const),
-      loader.loadAsync('/manus-storage/public/game/sha256/fff96bff08ad0db42e7aad9ecfa023c4bc252e585eaff0efffddc4cbd37ff083.glb').then(g => ['tesla-storm', g.scene] as const),
-      loader.loadAsync('/manus-storage/public/game/sha256/c7c1d832b4ab669e64c2c0a19f38cb37a61146391fd4c4205e5e762e8c4a5fc3.glb').then(g => ['quantum-reaper', g.scene] as const),
-      loader.loadAsync('/manus-storage/public/game/sha256/1164e267d650c4cf5b0dfc9adfb24c379bf4419b789e9152aff037ccdc208204.glb').then(g => ['phantom', g.scene] as const),
-      loader.loadAsync('/manus-storage/public/game/sha256/899be1484843eb337faeedbd7ad8c554d4c3d4de5163b69c491ec1ae7757560a.glb').then(g => ['gale', g.scene] as const),
-      loader.loadAsync('/manus-storage/public/game/sha256/9665dfdce85d5510a892889d88dea85935c085b2d810d45fed8bb6e33842130f.glb').then(g => ['anvil', g.scene] as const),
-      loader.loadAsync('/manus-storage/public/game/sha256/28d000f547b27d9fb9052e64e110d83a93bcf503e2a5cc3f8fcdbb9448b0c621.glb').then(g => ['scorpio', g.scene] as const),
-      loader.loadAsync('/manus-storage/public/game/sha256/a69514491e015a908de3a610d2390fdc1099d07ea3e5e9ac45f833a55a6f5847.glb').then(g => ['thunder', g.scene] as const),
-      loader.loadAsync('/manus-storage/public/game/sha256/42f0fc0cfbc47ad3c5aab853de0ebbbd347cec933d70b5d15d305696dcc6fbba.glb').then(g => ['magma', g.scene] as const),
-      loader.loadAsync('/manus-storage/public/game/sha256/6c12019d97e0b44fceb8b0fa93043723c605d8c98f7a15b809e7ccc4bfc01d55.glb').then(g => ['aether', g.scene] as const),
-      loader.loadAsync('/manus-storage/public/game/sha256/67da326c8ac604de09babe1e870f53fab5afdff430436e153d41dd7027b7fc02.glb').then(g => ['abyss', g.scene] as const),
+      loader.loadAsync(`${GAME_ASSETS}8bef849e1c35c31b296a85bbab4ae53937656397f11c7ced9b5ce0166110d170.glb`).then(g => ['aurora-1', g.scene] as const),
+      loader.loadAsync(`${GAME_ASSETS}142ac26287f83858a6a422dd58c73f6d92e72fa80692083b9aaf87d82f713395.glb`).then(g => ['crusher-king', g.scene] as const),
+      loader.loadAsync(`${GAME_ASSETS}37482e34857c840e58546dbf7af6f93a712936a9d7c389f1c66ba33d7063c85c.glb`).then(g => ['laser-hunter', g.scene] as const),
+      loader.loadAsync(`${GAME_ASSETS}1c69a671d2c53167602ae9d81c1dbb7e97c3aa36391d2fe434e7442b821722cb.glb`).then(g => ['flame-reaper', g.scene] as const),
+      loader.loadAsync(`${GAME_ASSETS}fff96bff08ad0db42e7aad9ecfa023c4bc252e585eaff0efffddc4cbd37ff083.glb`).then(g => ['tesla-storm', g.scene] as const),
+      loader.loadAsync(`${GAME_ASSETS}c7c1d832b4ab669e64c2c0a19f38cb37a61146391fd4c4205e5e762e8c4a5fc3.glb`).then(g => ['quantum-reaper', g.scene] as const),
+      loader.loadAsync(`${GAME_ASSETS}1164e267d650c4cf5b0dfc9adfb24c379bf4419b789e9152aff037ccdc208204.glb`).then(g => ['phantom', g.scene] as const),
+      loader.loadAsync(`${GAME_ASSETS}899be1484843eb337faeedbd7ad8c554d4c3d4de5163b69c491ec1ae7757560a.glb`).then(g => ['gale', g.scene] as const),
+      loader.loadAsync(`${GAME_ASSETS}9665dfdce85d5510a892889d88dea85935c085b2d810d45fed8bb6e33842130f.glb`).then(g => ['anvil', g.scene] as const),
+      loader.loadAsync(`${GAME_ASSETS}28d000f547b27d9fb9052e64e110d83a93bcf503e2a5cc3f8fcdbb9448b0c621.glb`).then(g => ['scorpio', g.scene] as const),
+      loader.loadAsync(`${GAME_ASSETS}a69514491e015a908de3a610d2390fdc1099d07ea3e5e9ac45f833a55a6f5847.glb`).then(g => ['thunder', g.scene] as const),
+      loader.loadAsync(`${GAME_ASSETS}42f0fc0cfbc47ad3c5aab853de0ebbbd347cec933d70b5d15d305696dcc6fbba.glb`).then(g => ['magma', g.scene] as const),
+      loader.loadAsync(`${GAME_ASSETS}6c12019d97e0b44fceb8b0fa93043723c605d8c98f7a15b809e7ccc4bfc01d55.glb`).then(g => ['aether', g.scene] as const),
+      loader.loadAsync(`${GAME_ASSETS}67da326c8ac604de09babe1e870f53fab5afdff430436e153d41dd7027b7fc02.glb`).then(g => ['abyss', g.scene] as const),
     ])
     for (const [id, model] of models) registerCarModel(id, model)
     const selected = save.data.selected
