@@ -28,25 +28,36 @@ export const RARITY_INFO: Record<Rarity, { name: string; color: string; glow: st
   vip: { name: 'VIP 专属', color: '#ff4df0', glow: 'rgba(255,77,240,0.7)' },
 }
 
+/** Generated GLB geometry facts: triangle counts are faces, vertices are source POSITION accessor counts. */
+export const CAR_MODEL_STATS: Record<string, { triangles: number; vertices: number; bytes: number }> = {
+  gale: { triangles: 5200, vertices: 6448, bytes: 3806184 },
+  anvil: { triangles: 5564, vertices: 7164, bytes: 3912896 },
+  scorpio: { triangles: 5242, vertices: 3448, bytes: 4290460 },
+  thunder: { triangles: 5149, vertices: 3452, bytes: 4637940 },
+  magma: { triangles: 5241, vertices: 7229, bytes: 3685744 },
+  aether: { triangles: 5159, vertices: 6477, bytes: 3740640 },
+  abyss: { triangles: 5289, vertices: 3573, bytes: 4385080 },
+}
+
 export const CARS: CarDef[] = [
   {
-    id: 'anvil', name: '铁砧', code: 'ANVIL', rarity: 'common', price: 0,
-    base: { speed: 5, attack: 5, armor: 6 }, weapon: 'cannon', body: 'muscle', paint: '#7046d8', skill: 'shield',
-    tagline: '街区的老伙计。皮实、可靠，双联机炮从不卡壳。',
+    id: 'anvil', name: '铁钻', code: 'IRON-DRILL', rarity: 'common', price: 0,
+    base: { speed: 5, attack: 5, armor: 6 }, weapon: 'cannon', body: 'truck', paint: '#a95d31', skill: 'shield',
+    tagline: '废土铁钻重装车，前置破障钻头与双联炮专为正面冲锋打造。',
   },
   {
     id: 'gale', name: '疾风', code: 'GALE', rarity: 'common', price: 900,
-    base: { speed: 8, attack: 4, armor: 3 }, weapon: 'laser', body: 'sport', paint: '#5140c9', skill: 'overdrive',
+    base: { speed: 8, attack: 4, armor: 3 }, weapon: 'laser', body: 'sport', paint: '#5520bd', skill: 'overdrive',
     tagline: '轻量车身配上脉冲激光，靠速度把猎物拖垮。',
   },
   {
     id: 'scorpio', name: '蝎尾', code: 'SCORPIO', rarity: 'rare', price: 3200,
-    base: { speed: 6, attack: 7, armor: 5 }, weapon: 'plasma', body: 'buggy', paint: '#8050df', skill: 'emp',
+    base: { speed: 6, attack: 7, armor: 5 }, weapon: 'plasma', body: 'hyper', paint: '#4a167e', skill: 'emp',
     tagline: '废土改装越野，等离子炮一发就能清空一小片虫群。',
   },
   {
     id: 'thunder', name: '雷暴', code: 'THUNDER', rarity: 'rare', price: 4800,
-    base: { speed: 4, attack: 7, armor: 9 }, weapon: 'tesla', body: 'suv', paint: '#5733bd', skill: 'shield',
+    base: { speed: 4, attack: 7, armor: 9 }, weapon: 'tesla', body: 'truck', paint: '#146fcb', skill: 'shield',
     tagline: '移动堡垒。链式闪电会在怪物之间跳跃，重甲让它扛得住围攻。',
   },
   {
@@ -139,6 +150,31 @@ export const SKILLS: Record<SkillId, { name: string; desc: string; cooldown: num
   repair: { name: '纳米修复', desc: '立刻回复 40% 生命值', cooldown: 26 },
 }
 
+export type CarAbilityKind = SkillId | 'whirlwind' | 'breach' | 'venom' | 'storm' | 'eruption' | 'guardian' | 'abyss' | 'phase' | 'prism' | 'crush' | 'hunt' | 'reaper' | 'magnet' | 'quantum'
+export type CarAbility = { name: string; desc: string; cooldown: number; color: string; kind: CarAbilityKind }
+
+/** 七辆参考战车各自拥有不同的终极技能；其他车型沿用其基础技能配置。 */
+export const CAR_ULTIMATES: Record<string, CarAbility> = {
+  gale: { name: '疾风·破风领域', desc: '高速突进并冲击周围敌人，短暂提升移动与射速。', cooldown: 28, color: '#7ef9ff', kind: 'whirlwind' },
+  anvil: { name: '铁钻·破阵冲击', desc: '钻头震荡重击近处敌人并短暂眩晕，同时获得护盾。', cooldown: 30, color: '#ffd35c', kind: 'breach' },
+  scorpio: { name: '蝎尾·毒刺连锁', desc: '向最多六名近处敌人释放毒刺连锁，造成高额伤害。', cooldown: 32, color: '#b7ff4d', kind: 'venom' },
+  thunder: { name: '雷暴·天雷审判', desc: '雷暴覆盖近战场范围，造成伤害并使敌人短暂麻痹。', cooldown: 34, color: '#65b7ff', kind: 'storm' },
+  magma: { name: '熔核·熔岩喷发', desc: '在周围引发熔岩爆发，对敌群造成重击并短暂震慑。', cooldown: 35, color: '#ff6b32', kind: 'eruption' },
+  aether: { name: '天穹·极光护航', desc: '获得强力护盾、修复部分生命并短暂进入超频状态。', cooldown: 32, color: '#4dffd2', kind: 'guardian' },
+  abyss: { name: '深渊·虚无吞噬', desc: '虚空吞噬全场敌人，造成巨额伤害并使其停滞。', cooldown: 40, color: '#b06bff', kind: 'abyss' },
+  phantom: { name: '幻影·相位超载', desc: '进入相位超载，获得短暂护盾与高速状态，并冲击近处敌人。', cooldown: 31, color: '#ff5cf0', kind: 'phase' },
+  'aurora-1': { name: '极光·棱镜散射', desc: '棱镜光束依次锁定多名敌人，造成精准能量伤害。', cooldown: 27, color: '#a8f4ff', kind: 'prism' },
+  'crusher-king': { name: '霸王·地裂践踏', desc: '重装车身震裂地面，重击并震晕周围敌人，同时获得护盾。', cooldown: 32, color: '#ff4d6d', kind: 'crush' },
+  'laser-hunter': { name: '猎手·光束追杀', desc: '追踪并贯穿最多五名近处目标，优先打击最近敌人。', cooldown: 29, color: '#27bfff', kind: 'hunt' },
+  'flame-reaper': { name: '焚草·烈焰收割', desc: '火焰收割波扫过大范围区域，对敌群造成重创。', cooldown: 34, color: '#ff7a1a', kind: 'reaper' },
+  'tesla-storm': { name: '磁暴·电弧牢笼', desc: '电弧锁定多名敌人并使其麻痹，逐个引爆磁暴能量。', cooldown: 35, color: '#65b7ff', kind: 'magnet' },
+  'quantum-reaper': { name: '量子·裂隙收割', desc: '撕开近身量子裂隙收割敌群，并短暂提升移动速度。', cooldown: 36, color: '#c47bff', kind: 'quantum' },
+}
+
+export function carAbility(def: CarDef): CarAbility {
+  return CAR_ULTIMATES[def.id] ?? { ...SKILLS[def.skill], color: def.skill === 'repair' ? '#4dffd2' : def.skill === 'emp' ? '#b06bff' : '#7ef9ff', kind: def.skill }
+}
+
 export type CarStats = {
   maxSpeed: number
   maxHp: number
@@ -172,21 +208,37 @@ export function upgradeCost(def: CarDef, level: number): number {
 
 // ─── 程序化车模 ────────────────────────────────────────────────────────────
 
-const GLASS = new THREE.MeshStandardMaterial({ color: '#101828', roughness: 0.15, metalness: 0.9 })
+const GLASS = new THREE.MeshPhysicalMaterial({ color: '#101828', roughness: 0.12, metalness: 0.38, transmission: 0.08, clearcoat: 1, clearcoatRoughness: 0.08 })
 const DARK = new THREE.MeshStandardMaterial({ color: '#1b1e2c', roughness: 0.7, metalness: 0.5 })
 const STEEL = new THREE.MeshStandardMaterial({ color: '#8d94a8', roughness: 0.35, metalness: 0.9 })
 const GOLD = new THREE.MeshStandardMaterial({ color: '#f1c85b', emissive: '#8a5e12', emissiveIntensity: 0.32, roughness: 0.24, metalness: 0.82 })
-const TIRE = new THREE.MeshStandardMaterial({ color: '#14151d', roughness: 0.95 })
+const TIRE = new THREE.MeshStandardMaterial({ color: '#111214', roughness: 0.94, metalness: 0.01 })
 const HEAD = new THREE.MeshStandardMaterial({ color: '#eaf6ff', emissive: '#bfefff', emissiveIntensity: 3 })
 const TAIL = new THREE.MeshStandardMaterial({ color: '#ff2d55', emissive: '#ff2d55', emissiveIntensity: 2.4 })
 const TRIM = new THREE.MeshStandardMaterial({ color: '#303749', roughness: 0.42, metalness: 0.82 })
 const STRIPE = new THREE.MeshStandardMaterial({ color: '#e9efff', roughness: 0.28, metalness: 0.68 })
 const VENT = new THREE.MeshStandardMaterial({ color: '#090d17', roughness: 0.82, metalness: 0.35 })
-const RIM = new THREE.MeshStandardMaterial({ color: '#b9c4d7', roughness: 0.22, metalness: 1 })
+const RIM = new THREE.MeshPhysicalMaterial({ color: '#aeb9c8', roughness: 0.34, metalness: 0.92, clearcoat: 0.28, clearcoatRoughness: 0.22, envMapIntensity: 1.35 })
 const BRAKE = new THREE.MeshStandardMaterial({ color: '#f05a3c', roughness: 0.42, metalness: 0.6 })
 
 const BOX = new THREE.BoxGeometry(1, 1, 1)
 const CYL = new THREE.CylinderGeometry(1, 1, 1, 18)
+const importedCarModels = new Map<string, THREE.Object3D>()
+
+/** Register a static GLB chassis model. Existing weapons, gameplay VFX and controls stay procedural. */
+export function registerCarModel(id: string, model: THREE.Object3D): void {
+  model.traverse(object => {
+    const mesh = object as THREE.Mesh
+    if (!mesh.isMesh) return
+    for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+      if ((material as THREE.MeshStandardMaterial).isMeshStandardMaterial) {
+        ;(material as THREE.MeshStandardMaterial).envMapIntensity = 1.35
+        material.needsUpdate = true
+      }
+    }
+  })
+  importedCarModels.set(id, model)
+}
 
 function box(parent: THREE.Object3D, mat: THREE.Material, w: number, h: number, d: number, x: number, y: number, z: number): THREE.Mesh {
   const mesh = new THREE.Mesh(BOX, mat)
@@ -335,6 +387,136 @@ function addSignatureParts(root: THREE.Group, def: CarDef, shape: BodyShape, y: 
       }
     }
   }
+
+  // 四款主力车型按用户参考图定制轮廓：前置铁钻、蝎尾机械臂和雷暴线圈。
+  if (def.id === 'anvil') {
+    const drillMetal = new THREE.MeshStandardMaterial({ color: '#78808a', roughness: 0.48, metalness: 0.82 })
+    const blade = box(root, drillMetal, shape.wid * 1.04, 0.42, 0.22, 0, y + 0.24, shape.len * 0.56)
+    blade.rotation.x = 0.16
+    for (const side of [-1, 1]) {
+      const tusk = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.0, 6), drillMetal)
+      tusk.rotation.x = Math.PI / 2
+      tusk.position.set(side * shape.wid * 0.34, y + 0.36, shape.len * 0.62)
+      root.add(tusk)
+      const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.8, 10), DARK)
+      pod.rotation.x = Math.PI / 2
+      pod.position.set(side * shape.wid * 0.39, y + shape.bodyH + 0.72, -0.18)
+      root.add(pod)
+    }
+    const auger = new THREE.Mesh(new THREE.ConeGeometry(0.32, 1.35, 8), drillMetal)
+    auger.rotation.x = Math.PI / 2
+    auger.position.set(0, y + 0.43, shape.len * 0.66)
+    root.add(auger)
+  }
+  if (def.id === 'scorpio') {
+    const tailMetal = new THREE.MeshStandardMaterial({ color: '#261343', roughness: 0.38, metalness: 0.82 })
+    const tailGlow = new THREE.MeshStandardMaterial({ color: '#da77ff', emissive: '#7a22e8', emissiveIntensity: 1.5, roughness: 0.24, metalness: 0.65 })
+    const points = [
+      new THREE.Vector3(0, y + shape.bodyH * 0.85, -shape.len * 0.3),
+      new THREE.Vector3(0, y + 0.9, -shape.len * 0.48),
+      new THREE.Vector3(0, y + 1.45, -shape.len * 0.49),
+      new THREE.Vector3(0, y + 2.05, -shape.len * 0.38),
+      new THREE.Vector3(0, y + 2.3, -shape.len * 0.2),
+    ]
+    const tail = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 24, 0.105, 8, false), tailMetal)
+    tail.castShadow = true
+    root.add(tail)
+    points.slice(1, 4).forEach((p, i) => {
+      const joint = new THREE.Mesh(new THREE.SphereGeometry(0.17 - i * 0.015, 10, 8), tailGlow)
+      joint.position.copy(p)
+      root.add(joint)
+    })
+    const stinger = new THREE.Mesh(new THREE.ConeGeometry(0.23, 0.62, 7), tailGlow)
+    stinger.position.copy(points[4])
+    stinger.rotation.x = Math.PI / 2
+    root.add(stinger)
+  }
+  if (def.id === 'thunder') {
+    const coilMat = new THREE.MeshStandardMaterial({ color: '#83dfff', emissive: '#087fe8', emissiveIntensity: 1.35, roughness: 0.28, metalness: 0.72 })
+    const coilY = y + shape.bodyH + shape.cabinH + 0.28
+    for (let i = 0; i < 4; i += 1) {
+      const coil = new THREE.Mesh(new THREE.TorusGeometry(0.42 - i * 0.025, 0.055, 8, 24), coilMat)
+      coil.rotation.x = Math.PI / 2
+      coil.position.set(0, coilY + i * 0.16, shape.cabinZ - 0.25)
+      root.add(coil)
+    }
+    const mast = box(root, DARK, 0.18, 0.85, 0.18, 0, coilY + 0.52, shape.cabinZ - 0.25)
+    mast.castShadow = true
+    for (const side of [-1, 1]) {
+      const arcPoints = [new THREE.Vector3(side * 0.3, coilY + 0.45, shape.cabinZ - 0.25), new THREE.Vector3(side * 0.55, coilY + 0.8, shape.cabinZ - 0.38), new THREE.Vector3(side * 0.85, coilY + 0.58, shape.cabinZ - 0.1)]
+      const arc = new THREE.Line(new THREE.BufferGeometry().setFromPoints(arcPoints), new THREE.LineBasicMaterial({ color: '#a8efff' }))
+      root.add(arc)
+    }
+  }
+
+  // 其余旧车款补上清晰可辨的专属机械结构；不改战斗数值、武器逻辑或解锁规则。
+  if (def.id === 'gale') {
+    const cyan = new THREE.MeshStandardMaterial({ color: '#6cf5ff', emissive: '#00b9e8', emissiveIntensity: 1.05, roughness: 0.26, metalness: 0.7 })
+    for (const side of [-1, 1]) {
+      const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 0.72, 10), DARK)
+      pod.rotation.x = Math.PI / 2
+      pod.position.set(side * shape.wid * 0.42, y + 0.28, -shape.len * 0.48)
+      root.add(pod)
+      const nozzle = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.045, 8, 20), cyan)
+      nozzle.position.set(side * shape.wid * 0.42, y + 0.28, -shape.len * 0.56)
+      root.add(nozzle)
+      const fin = box(root, cyan, 0.08, 0.36, 0.9, side * shape.wid * 0.54, y + 0.3, -0.1)
+      fin.rotation.z = side * -0.18
+    }
+  }
+  if (def.id === 'magma') {
+    const ember = new THREE.MeshStandardMaterial({ color: '#ff612c', emissive: '#ff3b16', emissiveIntensity: 1.2, roughness: 0.32, metalness: 0.55 })
+    const plow = box(root, STEEL, shape.wid * 1.08, 0.42, 0.34, 0, y + 0.18, shape.len * 0.53)
+    plow.rotation.x = -0.12
+    for (const side of [-1, 1]) {
+      for (const z of [-0.85, 0.15, 1.1]) {
+        const plate = box(root, GOLD, 0.16, 0.52, 0.58, side * shape.wid * 0.5, y + 0.38, z)
+        plate.rotation.z = side * -0.12
+      }
+      const vent = box(root, ember, 0.06, 0.14, 0.72, side * shape.wid * 0.42, y + shape.bodyH + 0.12, -shape.len * 0.32)
+      vent.castShadow = false
+    }
+    for (let i = -2; i <= 2; i += 1) {
+      const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.45, 5), STEEL)
+      tooth.rotation.x = Math.PI / 2
+      tooth.position.set(i * 0.38, y + 0.22, shape.len * 0.58)
+      root.add(tooth)
+    }
+  }
+  if (def.id === 'aether') {
+    const mint = new THREE.MeshStandardMaterial({ color: '#8cffea', emissive: '#31eac7', emissiveIntensity: 1.25, roughness: 0.22, metalness: 0.68 })
+    for (const side of [-1, 1]) {
+      for (const z of [-shape.len * 0.3, shape.len * 0.3]) {
+        const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 0.22, 12), DARK)
+        pod.position.set(side * shape.wid * 0.52, y - 0.08, z)
+        root.add(pod)
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.055, 8, 24), mint)
+        ring.rotation.x = Math.PI / 2
+        ring.position.set(side * shape.wid * 0.52, y - 0.2, z)
+        root.add(ring)
+      }
+      const wing = box(root, mint, 0.08, 0.12, 1.45, side * shape.wid * 0.55, y + shape.bodyH * 0.58, -0.05)
+      wing.rotation.y = side * 0.12
+    }
+  }
+  if (def.id === 'abyss') {
+    const voidMat = new THREE.MeshStandardMaterial({ color: '#5120a8', emissive: '#6716d8', emissiveIntensity: 1.35, roughness: 0.2, metalness: 0.74 })
+    for (const side of [-1, 1]) {
+      for (const z of [-0.9, 0.45]) {
+        const blade = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.95, 5), voidMat)
+        blade.rotation.x = -Math.PI / 2
+        blade.rotation.z = side * 0.3
+        blade.position.set(side * shape.wid * 0.53, y + shape.bodyH * 0.54, z)
+        root.add(blade)
+      }
+      const emitter = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.055, 8, 22), purple)
+      emitter.rotation.y = Math.PI / 2
+      emitter.position.set(side * shape.wid * 0.57, y + shape.bodyH * 0.52, shape.len * 0.2)
+      root.add(emitter)
+    }
+    const spine = box(root, voidMat, 0.16, 0.1, shape.len * 0.58, 0, y + shape.bodyH * 0.94, -0.03)
+    spine.castShadow = false
+  }
 }
 
 /** 径向霓虹光晕贴图（车底灯、技能光环共用）。 */
@@ -386,7 +568,16 @@ function addCarVfx(root: THREE.Group, def: CarDef, shape: BodyShape): (dt: numbe
     suv: { colors: ['#72dfff', '#d5f4ff'], rate: 0.05, spread: 0.65 },
     tank: { colors: ['#ff873b', '#ffd16b'], rate: 0.06, spread: 0.72 },
   }
-  const preset = style[def.body]
+  const signature: Record<string, { colors: string[]; rate: number; spread: number; lift: number; thrust: number }> = {
+    gale: { colors: ['#53efff', '#baffff', '#a4ffef'], rate: 0.022, spread: 0.32, lift: 0.26, thrust: 3.8 },
+    anvil: { colors: ['#ffc857', '#ff8b42', '#fff1a6'], rate: 0.07, spread: 0.72, lift: 0.08, thrust: 1.45 },
+    scorpio: { colors: ['#a64dff', '#ee65ff', '#743dff'], rate: 0.028, spread: 0.68, lift: 0.38, thrust: 2.2 },
+    thunder: { colors: ['#7feaff', '#ffffff', '#8771ff'], rate: 0.018, spread: 0.5, lift: 0.44, thrust: 3.2 },
+    magma: { colors: ['#ff482b', '#ff9b32', '#ffd55a'], rate: 0.026, spread: 0.74, lift: 0.5, thrust: 1.9 },
+    aether: { colors: ['#72ffe5', '#fff0a6', '#96c8ff'], rate: 0.034, spread: 0.48, lift: 0.62, thrust: 1.25 },
+    abyss: { colors: ['#345dff', '#7e6bff', '#48dcff'], rate: 0.024, spread: 0.58, lift: -0.02, thrust: 2.7 },
+  }
+  const preset = signature[def.id] ?? { ...style[def.body], lift: 0.15, thrust: 2.2 }
   const capacity = 24
   const positions = new Float32Array(capacity * 3)
   const colors = new Float32Array(capacity * 3)
@@ -431,8 +622,8 @@ function addCarVfx(root: THREE.Group, def: CarDef, shape: BodyShape): (dt: numbe
       const c = palette[(Math.random() * palette.length) | 0]
       colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b
       p.vx = (Math.random() - 0.5) * preset.spread
-      p.vy = 0.15 + Math.random() * 0.55
-      p.vz = -(0.9 + drive * 2.1 + Math.random() * 0.8)
+      p.vy = preset.lift + Math.random() * 0.42
+      p.vz = -(0.55 + drive * preset.thrust + Math.random() * 0.65)
     }
     for (let i = 0; i < capacity; i += 1) {
       const p = particles[i]
@@ -699,7 +890,14 @@ function decalTexture(kind: Customization['decal']): THREE.Texture | null {
 export function buildCar(def: CarDef, custom: Customization, castShadow = true): CarModel {
   const root = new THREE.Group()
   const shape = SHAPES[def.body]
-  const paint = new THREE.MeshStandardMaterial({ color: custom.paint, roughness: 0.2, metalness: 0.88 })
+  const paint = new THREE.MeshPhysicalMaterial({
+    color: custom.paint,
+    roughness: 0.3,
+    metalness: 0.62,
+    clearcoat: 0.82,
+    clearcoatRoughness: 0.18,
+    envMapIntensity: 1.55,
+  })
   const y = shape.clearance
   const neonColor = new THREE.Color(custom.neon)
 
@@ -820,6 +1018,40 @@ export function buildCar(def: CarDef, custom: Customization, castShadow = true):
     plane.rotation.z = Math.PI
     plane.position.set(0, y + shape.bodyH + 0.02, shape.len * 0.24)
     root.add(plane)
+  }
+
+  const imported = importedCarModels.get(def.id)
+  if (imported) {
+    const chassis = imported.clone(true)
+    const bounds = new THREE.Box3().setFromObject(chassis)
+    const size = bounds.getSize(new THREE.Vector3())
+    const center = bounds.getCenter(new THREE.Vector3())
+    const scale = Math.min(shape.len / Math.max(size.z, 0.001), shape.wid * 1.12 / Math.max(size.x, 0.001), 1.85 / Math.max(size.y, 0.001))
+    chassis.scale.setScalar(scale)
+    chassis.position.set(-center.x * scale, shape.clearance - bounds.min.y * scale, -center.z * scale)
+    const sourcePaint = new THREE.Color(def.paint)
+    const targetPaint = new THREE.Color(custom.paint)
+    const paintFactor = new THREE.Color(
+      targetPaint.r / Math.max(sourcePaint.r, 0.015),
+      targetPaint.g / Math.max(sourcePaint.g, 0.015),
+      targetPaint.b / Math.max(sourcePaint.b, 0.015),
+    )
+    chassis.traverse(o => {
+      const mesh = o as THREE.Mesh
+      if (!mesh.isMesh) return
+      mesh.castShadow = true
+      mesh.receiveShadow = true
+      const tint = (material: THREE.Material): THREE.Material => {
+        const clone = material.clone()
+        const colored = clone as THREE.Material & { color?: THREE.Color }
+        if (colored.color?.isColor) colored.color.multiply(paintFactor)
+        return clone
+      }
+      mesh.material = Array.isArray(mesh.material) ? mesh.material.map(tint) : tint(mesh.material)
+    })
+    // Replace the procedural body/wheels; preserve gameplay weapon and visual effect layers.
+    for (const child of [...root.children]) if (child !== turret && child !== glow && child !== skillRing) child.visible = false
+    root.add(chassis)
   }
 
   if (!castShadow) root.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) m.castShadow = false })

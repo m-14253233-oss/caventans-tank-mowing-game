@@ -8,7 +8,6 @@ export class TouchControls {
   private stickId: number | null = null
   private readonly knob: HTMLElement
   private readonly zone: HTMLElement
-  private readonly radius: number
 
   constructor(
     root: HTMLElement,
@@ -18,7 +17,6 @@ export class TouchControls {
   ) {
     this.zone = root.querySelector<HTMLElement>('.stick-zone')!
     this.knob = this.zone.querySelector<HTMLElement>('.stick-knob')!
-    this.radius = this.zone.clientWidth * 0.37
     const enable = () => document.body.classList.add('has-touch')
     if (matchMedia('(pointer: coarse)').matches) enable()
     window.addEventListener('touchstart', enable, { once: true, passive: true })
@@ -29,10 +27,6 @@ export class TouchControls {
       }
     }, { capture: true })
 
-    const center = () => {
-      const rect = this.zone.getBoundingClientRect()
-      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
-    }
     this.zone.addEventListener('pointerdown', e => {
       if (e.pointerType === 'mouse' && !this.active()) return
       if (this.stickId !== null) return
@@ -62,35 +56,42 @@ export class TouchControls {
       const action = button.dataset.touch as 'jump' | 'sprint' | 'interact'
       const down = (e: PointerEvent) => {
         e.preventDefault()
+        if (button.dataset.pointerId !== undefined) return
+        button.dataset.pointerId = String(e.pointerId)
+        button.setPointerCapture?.(e.pointerId)
         button.classList.add('is-down')
         this.input.setTouchButton(action, true)
         this.onButtonPress(action)
       }
       const up = (e: PointerEvent) => {
+        if (button.dataset.pointerId !== String(e.pointerId)) return
         e.preventDefault()
+        delete button.dataset.pointerId
         button.classList.remove('is-down')
         this.input.setTouchButton(action, false)
       }
       button.addEventListener('pointerdown', down)
       button.addEventListener('pointerup', up)
       button.addEventListener('pointercancel', up)
-      button.addEventListener('pointerleave', up)
+      button.addEventListener('lostpointercapture', up as EventListener)
     }
-    void center
   }
 
   private track(e: PointerEvent): void {
     const rect = this.zone.getBoundingClientRect()
+    // The joystick is hidden on the title screen, so its dimensions are zero when
+    // TouchControls is constructed. Read the live size after the HUD becomes visible.
+    const radius = Math.max(1, Math.min(rect.width, rect.height) * 0.37)
     const cx = rect.left + rect.width / 2
     const cy = rect.top + rect.height / 2
     let dx = e.clientX - cx
     let dy = e.clientY - cy
     const len = Math.hypot(dx, dy)
-    if (len > this.radius) {
-      dx = (dx / len) * this.radius
-      dy = (dy / len) * this.radius
+    if (len > radius) {
+      dx = (dx / len) * radius
+      dy = (dy / len) * radius
     }
     this.knob.style.transform = `translate(${dx}px, ${dy}px)`
-    this.input.setTouchMove(dx / this.radius, -dy / this.radius)
+    this.input.setTouchMove(dx / radius, -dy / radius)
   }
 }

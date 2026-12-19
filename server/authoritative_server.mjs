@@ -229,7 +229,7 @@ class Room {
   spawnMonster(kind) {
     const def = MONSTERS[kind];
     const angle = Math.random() * Math.PI * 2;
-    const radius = 30 + Math.random() * 14;
+    const radius = 30 + Math.random() * 10;
     const monster = {
       id: this.nextMonsterId++, kind, x: Math.cos(angle) * radius, z: Math.sin(angle) * radius,
       hp: def.hp, maxHp: def.hp, heading: 0, attackAt: 0, alive: true,

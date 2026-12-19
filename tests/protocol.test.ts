@@ -9,7 +9,7 @@ const room = (patch: Record<string, unknown> = {}) => JSON.stringify({
 })
 const welcome = (patch: Record<string, unknown> = {}) => JSON.stringify({
   type: 'welcome', marker: BUILD, room: 'ROOM1', role: 'p1', resume_token: 'x'.repeat(32),
-  rules: { arena: 40, max_hp: 120, wave_total: 4, level: 'neon-city' },
+  rules: { arena: 42, max_hp: 120, wave_total: 4, level: 'neon-city' },
   spawn: { p1: { x: 0, z: 4 }, p2: { x: 0, z: -4 }, p3: { x: 4, z: 0 }, p4: { x: -4, z: 0 } }, ...patch,
 })
 
@@ -25,6 +25,7 @@ describe('protocol', () => {
   it('rejects foreign builds, rooms, malformed fields and stale sequences', () => {
     expect(decode(welcome({ marker: 'other' }), 'ROOM1', -1, -1)).toBeNull()
     expect(decode(welcome(), 'ROOM2', -1, -1)).toBeNull()
+    expect(decode(welcome({ rules: { arena: 250, max_hp: 120, wave_total: 4, level: 'neon-city' } }), 'ROOM1', -1, -1)).toBeNull()
     expect(decode(room({ phase: 'paused' }), 'ROOM1', -1, -1)).toBeNull()
     expect(decode(room({ seats: { p1: seat({ hp: -1 }), p2: seat(), p3: seat(), p4: seat() } }), 'ROOM1', -1, -1)).toBeNull()
     expect(decode(room(), 'ROOM1', 3, -1)).toBeNull()

@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { Theme } from './levels'
 
-const BOUNDS = 60
+export const BOUNDS = 250
 
 function asphaltTexture(): THREE.CanvasTexture {
   const size = 512
@@ -30,7 +30,7 @@ function asphaltTexture(): THREE.CanvasTexture {
   }
   const texture = new THREE.CanvasTexture(canvas)
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping
-  texture.repeat.set(10, 10)
+  texture.repeat.set(42, 42)
   texture.colorSpace = THREE.SRGBColorSpace
   texture.anisotropy = 4
   return texture
@@ -48,28 +48,32 @@ export class Battlefield {
   constructor(shadowMapSize: number) {
     this.scene.background = new THREE.Color('#0b0620')
     this.scene.fog = new THREE.Fog('#1a0b3a', 55, 150)
-    this.hemi = new THREE.HemisphereLight('#6a4dff', '#1a0b3a', 1.4)
-    this.sun = new THREE.DirectionalLight('#ffd7f5', 2.6)
+    this.hemi = new THREE.HemisphereLight('#8498c8', '#10151d', 0.72)
+    this.sun = new THREE.DirectionalLight('#ffd8b0', 3.1)
     this.sun.position.set(18, 30, 12)
     this.sun.castShadow = true
+    this.sun.shadow.bias = -0.00018
+    this.sun.shadow.normalBias = 0.025
+    this.sun.shadow.radius = 3
     this.sun.shadow.mapSize.set(shadowMapSize, shadowMapSize)
     const cam = this.sun.shadow.camera
-    cam.left = cam.bottom = -70
-    cam.right = cam.top = 70
+    cam.left = cam.bottom = -210
+    cam.right = cam.top = 210
     cam.near = 1
-    cam.far = 160
+    cam.far = 720
     this.scene.add(this.hemi, this.sun, this.sun.target, this.themeGroup)
   }
 
   setTheme(theme: Theme): void {
     this.disposeGroup()
     this.scene.background = new THREE.Color(theme.sky)
-    this.scene.fog = new THREE.Fog(theme.fog, theme.fogNear, theme.fogFar)
+    this.scene.fog = new THREE.Fog(theme.fog, 230, 680)
     this.hemi.color = new THREE.Color(theme.ambient)
     this.hemi.groundColor = new THREE.Color(theme.ground)
+    this.hemi.intensity = 0.72
     this.sun.color = new THREE.Color(theme.sun)
 
-    this.grid = new THREE.Mesh(new THREE.PlaneGeometry(BOUNDS * 2 + 8, BOUNDS * 2 + 8), new THREE.MeshStandardMaterial({ map: asphaltTexture(), roughness: 0.96, metalness: 0.02 }))
+    this.grid = new THREE.Mesh(new THREE.PlaneGeometry(BOUNDS * 2 + 8, BOUNDS * 2 + 8), new THREE.MeshStandardMaterial({ map: asphaltTexture(), roughness: 0.78, metalness: 0.06, envMapIntensity: 0.55 }))
     this.grid.rotation.x = -Math.PI / 2
     this.grid.receiveShadow = true
     this.themeGroup.add(this.grid)
@@ -99,14 +103,14 @@ export class Battlefield {
     }
     const lineMat = new THREE.MeshBasicMaterial({ color: '#e8e2d1', transparent: true, opacity: 0.78, side: THREE.DoubleSide })
     const edgeMat = new THREE.MeshBasicMaterial({ color: theme.accent, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
-    for (const radius of [37, 57]) {
+    for (const radius of [BOUNDS * 0.62, BOUNDS * 0.95]) {
       groundMark(new THREE.RingGeometry(radius - 0.12, radius + 0.12, 128), lineMat)
       groundMark(new THREE.RingGeometry(radius - 1.35, radius + 1.35, 128), edgeMat, 0.025)
     }
     const curbRed = new THREE.MeshBasicMaterial({ color: '#d8473f', side: THREE.DoubleSide })
     const curbWhite = new THREE.MeshBasicMaterial({ color: '#e8dfc8', side: THREE.DoubleSide })
-    for (let i = 0; i < 48; i += 1) {
-      const start = (i / 48) * Math.PI * 2
+    for (let i = 0; i < 96; i += 1) {
+      const start = (i / 96) * Math.PI * 2
       const end = start + Math.PI / 48
       const mat = i % 2 ? curbWhite : curbRed
       groundMark(new THREE.RingGeometry(55.65, 58.35, 3, 1, start, end - start), mat, 0.045)
@@ -121,8 +125,8 @@ export class Battlefield {
       }
     }
     // Dashed lane markers on the inner loop.
-    for (let i = 0; i < 32; i += 1) {
-      const a = (i / 32) * Math.PI * 2
+    for (let i = 0; i < 96; i += 1) {
+      const a = (i / 96) * Math.PI * 2
       const dash = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.025, 1.15), lineMat)
       dash.position.set(Math.cos(a) * 46.5, 0.045, Math.sin(a) * 46.5)
       dash.rotation.y = -a
@@ -133,9 +137,9 @@ export class Battlefield {
     const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
 
     // 霓虹立柱
-    for (let i = 0; i < 14; i += 1) {
-      const angle = (i / 14) * Math.PI * 2 + rand() * 0.2
-      const radius = 35 + rand() * 20
+    for (let i = 0; i < 44; i += 1) {
+      const angle = (i / 44) * Math.PI * 2 + rand() * 0.2
+      const radius = BOUNDS * (0.58 + rand() * 0.36)
       const x = Math.cos(angle) * radius
       const z = Math.sin(angle) * radius
       const h = 6 + rand() * 10
@@ -153,9 +157,9 @@ export class Battlefield {
     }
 
     // 废土掩体：混凝土残块、轮胎堆与金属油桶混合，避免方盒重复感。
-    for (let i = 0; i < 10; i += 1) {
+    for (let i = 0; i < 48; i += 1) {
       const angle = rand() * Math.PI * 2
-      const radius = 12 + rand() * 30
+      const radius = BOUNDS * (0.12 + rand() * 0.66)
       const w = 2 + rand() * 3
       const h = 1.2 + rand() * 1.8
       const x = Math.cos(angle) * radius
@@ -188,9 +192,9 @@ export class Battlefield {
     // 远景天际线
     const skylineMat = new THREE.MeshStandardMaterial({ color: theme.prop, roughness: 1, metalness: 0 })
     const windowMat = new THREE.MeshBasicMaterial({ color: theme.accent2 })
-    for (let i = 0; i < 46; i += 1) {
-      const angle = (i / 46) * Math.PI * 2
-      const radius = 82 + rand() * 30
+    for (let i = 0; i < 88; i += 1) {
+      const angle = (i / 88) * Math.PI * 2
+      const radius = BOUNDS * (1.3 + rand() * 0.48)
       const h = 10 + rand() * 34
       const w = 5 + rand() * 7
       const towerGeometry = i % 4 === 0
@@ -211,11 +215,11 @@ export class Battlefield {
 
     // 星空
     const stars = new THREE.BufferGeometry()
-    const positions = new Float32Array(700 * 3)
-    for (let i = 0; i < 700; i += 1) {
+    const positions = new Float32Array(2200 * 3)
+    for (let i = 0; i < 2200; i += 1) {
       const dir = new THREE.Vector3().randomDirection()
       dir.y = Math.abs(dir.y) * 0.9 + 0.05
-      dir.multiplyScalar(150 + rand() * 80)
+      dir.multiplyScalar(BOUNDS * (1.5 + rand() * 0.6))
       positions.set([dir.x, dir.y, dir.z], i * 3)
     }
     stars.setAttribute('position', new THREE.BufferAttribute(positions, 3))

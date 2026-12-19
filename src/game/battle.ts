@@ -2,11 +2,12 @@ import * as THREE from 'three'
 import type { Audio } from '../engine/audio'
 import type { Renderer } from '../engine/renderer'
 import type { CarUpgrades, Customization, Quality } from '../engine/save'
-import { buildCar, carById, carStats, radialGlow, WEAPONS, type CarDef, type CarModel } from './cars'
+import { buildCar, carAbility, carById, carStats, radialGlow, WEAPONS, type CarDef, type CarModel } from './cars'
 import { Effects } from './fx'
 import { levelById, MONSTERS, onlineWave, type LevelDef, type MonsterKind } from './levels'
 import { cloneModel, MonsterView } from './monsters'
 import { Battlefield } from './world'
+import { MULTIPLAYER_ARENA_RADIUS } from '../net/protocol'
 
 export type OnlinePlayer = { seat: string; name: string; car: string; hp: number; maxHp: number; kills: number; coins: number; alive: boolean; connected: boolean; respawn: number }
 export type OnlineMonster = { id: number; kind: MonsterKind; x: number; z: number; hp: number; maxHp: number; heading: number }
@@ -178,11 +179,11 @@ export class Battle {
   }
 
   get shieldActive(): boolean {
-    return this.time < this.shieldUntil
+    return performance.now() < this.shieldUntil
   }
 
   get skillCooldownLeft(): number {
-    return Math.max(0, (this.skillReadyAt - performance.now()) / 1000)
+    return THREE.MathUtils.clamp((this.skillReadyAt - performance.now()) / (carAbility(this.def).cooldown * 1000), 0, 1)
   }
 
   get dashCooldownLeft(): number {
@@ -387,7 +388,7 @@ export class Battle {
     this.heading -= this.input.x * stats.turnRate * dt * steerAuthority * (this.speed < -0.5 ? -1 : 1)
     const forward = new THREE.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading))
     this.pos.addScaledVector(forward, this.speed * dt)
-    const limit = this.field.bounds - 1.6
+    const limit = Math.min(this.field.bounds, this.online ? MULTIPLAYER_ARENA_RADIUS : this.field.bounds) - 1.6
     if (Math.abs(this.pos.x) > limit) { this.pos.x = Math.sign(this.pos.x) * limit; this.speed *= -0.25 }
     if (Math.abs(this.pos.z) > limit) { this.pos.z = Math.sign(this.pos.z) * limit; this.speed *= -0.25 }
 
@@ -401,7 +402,7 @@ export class Battle {
     }
     // 技能
     if (this.input.skill && now >= this.skillReadyAt) {
-      this.skillReadyAt = now + 1000 * (this.def.skill === 'shield' ? 20 : this.def.skill === 'overdrive' ? 22 : this.def.skill === 'emp' ? 24 : 26)
+      this.skillReadyAt = now + carAbility(this.def).cooldown * 1000
       this.useSkill(now)
     }
     if (this.online && now < this.shieldUntil) this.hooks.onHp(this.hp, this.stats.maxHp, true)
@@ -410,27 +411,139 @@ export class Battle {
   }
 
   private useSkill(now: number): void {
-    const color = this.def.skill === 'repair' ? '#4dffd2' : this.def.skill === 'emp' ? '#b06bff' : '#7ef9ff'
+    const ability = carAbility(this.def)
+    const color = ability.color
+    const monsters = [...this.monsters.values()]
+    const near = (radius: number) => monsters.filter(monster => Math.hypot(monster.x - this.pos.x, monster.z - this.pos.z) <= radius)
     this.audio.play('skill')
     this.fx.burst(this.pos.clone().setY(1.2), color, 40, 9)
+    const ringMaterial = this.car.skillRing.material as THREE.MeshBasicMaterial
+    ringMaterial.color.set(color)
     this.car.skillRing.material.opacity = 0.9
-    if (this.def.skill === 'shield') {
-      this.shieldUntil = now + 3000
-      this.hooks.onSkill('量子护盾', 20)
-    } else if (this.def.skill === 'overdrive') {
-      this.overdriveUntil = now + 6000
-      this.hooks.onSkill('超频驱动', 22)
-    } else if (this.def.skill === 'emp') {
-      for (const monster of this.monsters.values()) {
-        monster.stunUntil = now + 4000
-        this.damageMonster(monster, 60 + this.stats.damageMul * 30, true)
+    switch (ability.kind) {
+      case 'shield':
+        this.shieldUntil = now + 3000
+        break
+      case 'overdrive':
+        this.overdriveUntil = now + 6000
+        break
+      case 'emp':
+        for (const monster of monsters) {
+          monster.stunUntil = now + 4000
+          this.damageMonster(monster, 60 + this.stats.damageMul * 30)
+        }
+        break
+      case 'repair':
+        this.hp = Math.min(this.stats.maxHp, this.hp + this.stats.maxHp * 0.4)
+        this.hooks.onHp(this.hp, this.stats.maxHp, false)
+        break
+      case 'whirlwind': {
+        this.overdriveUntil = now + 6500
+        this.speed = Math.max(this.speed, this.stats.maxSpeed * 1.45)
+        for (const monster of near(8)) this.damageMonster(monster, 72 + this.stats.damageMul * 42)
+        break
       }
-      this.hooks.onSkill('电磁脉冲', 24)
-    } else {
-      this.hp = Math.min(this.stats.maxHp, this.hp + this.stats.maxHp * 0.4)
-      this.hooks.onHp(this.hp, this.stats.maxHp, false)
-      this.hooks.onSkill('纳米修复', 26)
+      case 'breach':
+        this.shieldUntil = now + 2500
+        for (const monster of near(8.5)) {
+          monster.stunUntil = now + 1800
+          this.damageMonster(monster, 90 + this.stats.damageMul * 45)
+        }
+        break
+      case 'venom': {
+        const targets = near(15).sort((a, b) => Math.hypot(a.x - this.pos.x, a.z - this.pos.z) - Math.hypot(b.x - this.pos.x, b.z - this.pos.z)).slice(0, 6)
+        for (const monster of targets) {
+          monster.stunUntil = now + 900
+          this.fx.burst(new THREE.Vector3(monster.x, 0.9, monster.z), color, 18, 5)
+          this.damageMonster(monster, 96 + this.stats.damageMul * 50)
+        }
+        break
+      }
+      case 'storm':
+        for (const monster of near(16)) {
+          monster.stunUntil = now + 2800
+          this.fx.burst(new THREE.Vector3(monster.x, 1.1, monster.z), color, 14, 7)
+          this.damageMonster(monster, 100 + this.stats.damageMul * 48)
+        }
+        break
+      case 'eruption':
+        this.shake = 0.9
+        for (const monster of near(9)) {
+          monster.stunUntil = now + 1600
+          this.fx.burst(new THREE.Vector3(monster.x, 0.45, monster.z), color, 24, 8)
+          this.damageMonster(monster, 142 + this.stats.damageMul * 58)
+        }
+        break
+      case 'guardian':
+        this.shieldUntil = now + 5500
+        this.overdriveUntil = now + 3500
+        this.hp = Math.min(this.stats.maxHp, this.hp + this.stats.maxHp * 0.35)
+        this.hooks.onHp(this.hp, this.stats.maxHp, true)
+        break
+      case 'abyss':
+        for (const monster of monsters) {
+          monster.stunUntil = now + 3600
+          this.fx.burst(new THREE.Vector3(monster.x, 1, monster.z), color, 20, 6)
+          this.damageMonster(monster, 126 + this.stats.damageMul * 60)
+        }
+        break
+      case 'phase':
+        this.shieldUntil = now + 1800
+        this.overdriveUntil = now + 7000
+        for (const monster of near(6.5)) this.damageMonster(monster, 82 + this.stats.damageMul * 45)
+        break
+      case 'prism': {
+        const targets = near(18).sort((a, b) => Math.hypot(a.x - this.pos.x, a.z - this.pos.z) - Math.hypot(b.x - this.pos.x, b.z - this.pos.z)).slice(0, 7)
+        for (const monster of targets) {
+          this.fx.burst(new THREE.Vector3(monster.x, 1, monster.z), color, 16, 7)
+          this.damageMonster(monster, 82 + this.stats.damageMul * 42)
+        }
+        break
+      }
+      case 'crush':
+        this.shieldUntil = now + 3500
+        this.shake = 1
+        for (const monster of near(10)) {
+          monster.stunUntil = now + 2300
+          this.fx.burst(new THREE.Vector3(monster.x, 0.35, monster.z), color, 20, 8)
+          this.damageMonster(monster, 150 + this.stats.damageMul * 54)
+        }
+        break
+      case 'hunt': {
+        const targets = near(20).sort((a, b) => Math.hypot(a.x - this.pos.x, a.z - this.pos.z) - Math.hypot(b.x - this.pos.x, b.z - this.pos.z)).slice(0, 5)
+        for (const monster of targets) {
+          this.fx.burst(new THREE.Vector3(monster.x, 1, monster.z), color, 14, 9)
+          this.damageMonster(monster, 108 + this.stats.damageMul * 60)
+        }
+        break
+      }
+      case 'reaper':
+        this.shake = 0.85
+        for (const monster of near(13)) {
+          this.fx.burst(new THREE.Vector3(monster.x, 0.5, monster.z), color, 22, 8)
+          this.damageMonster(monster, 126 + this.stats.damageMul * 52)
+        }
+        break
+      case 'magnet': {
+        const targets = near(18).sort((a, b) => Math.hypot(a.x - this.pos.x, a.z - this.pos.z) - Math.hypot(b.x - this.pos.x, b.z - this.pos.z)).slice(0, 8)
+        for (const monster of targets) {
+          monster.stunUntil = now + 3000
+          this.fx.burst(new THREE.Vector3(monster.x, 1.1, monster.z), color, 17, 7)
+          this.damageMonster(monster, 96 + this.stats.damageMul * 48)
+        }
+        break
+      }
+      case 'quantum':
+        this.overdriveUntil = now + 4200
+        this.shieldUntil = now + 1600
+        for (const monster of near(11)) {
+          monster.stunUntil = now + 1500
+          this.fx.burst(new THREE.Vector3(monster.x, 0.8, monster.z), color, 20, 8)
+          this.damageMonster(monster, 132 + this.stats.damageMul * 52)
+        }
+        break
     }
+    this.hooks.onSkill(ability.name, ability.cooldown)
     this.shake = 0.5
   }
 
@@ -787,7 +900,7 @@ export class Battle {
     for (const spawn of wave.spawns) {
       for (let i = 0; i < spawn.count; i += 1) {
         const angle = Math.random() * Math.PI * 2
-        const radius = this.field.bounds * (0.62 + Math.random() * 0.28)
+        const radius = Math.min(this.field.bounds * 0.5, 28 + Math.random() * 22)
         const x = Math.cos(angle) * radius
         const z = Math.sin(angle) * radius
         const monster = this.spawnMonster(spawn.kind, x, z)

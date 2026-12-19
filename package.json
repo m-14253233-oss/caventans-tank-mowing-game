@@ -12,6 +12,7 @@
     "test": "vitest run",
     "test:server": "pnpm --dir server test",
     "smoke": "node scripts/smoke.mjs",
+    "test:garage-preview": "node scripts/garage-preview-regression.mjs",
     "manus:build-source": "tsc --noEmit && vite build && node scripts/check-size.mjs"
   },
   "dependencies": {

@@ -1,0 +1,113 @@
+classDiagram
+ direction LR
+ class MainBoot {
+  +boot()
+  +startLevel(id)
+  +finishBattle(result)
+  +updateHud()
+ }
+ class GameLoop {
+  +stepSeconds
+  +start()
+  +stop()
+  +resetAccumulator()
+ }
+ class Input {
+  +move
+  +pointer
+  +update()
+  +held(action)
+  +consume(action)
+ }
+ class Renderer {
+  +gl
+  +applyQuality(quality)
+  +render(scene,camera)
+ }
+ class SaveStore {
+  +data: SaveData
+  +update(patch)
+  +commit(mutate)
+  +persist()
+ }
+ class Ui {
+  +show(screen)
+  +refresh()
+  +updateHud(view)
+  +showResults(result)
+ }
+ class Garage {
+  +setCar(def,custom)
+  +orbit(dx,dy)
+  +zoom(delta)
+  +update(dt)
+ }
+ class Battle {
+  +step(dt)
+  +render(dt)
+  +setInput(input)
+  +dispose()
+ }
+ class Battlefield {
+  +setTheme(theme)
+  +setQuality(size)
+ }
+ class Effects {
+  +burst(position,color,count,speed)
+  +update(dt)
+ }
+ class CarCatalog {
+  +carById(id)
+  +carStats(def,upgrades)
+  +buildCar(def,custom)
+ }
+ class LevelCatalog {
+  +levelById(id)
+  +MONSTERS
+ }
+ class Economy {
+  +addCoins(data,amount)
+  +trackMission(data,metric)
+  +isVip(data)
+ }
+ class Connection {
+  +discover(url,build,makeUrl)
+  +send(text)
+  +poll(seconds)
+ }
+ class Protocol {
+  +decode(text,room,lastRoomSeq,lastMonsterSeq)
+ }
+ class AuthoritativeServer {
+  +claim(ws,token,car)
+  +start(level)
+  +shoot(seat,message)
+  +tick(now)
+  +broadcastState()
+ }
+
+ MainBoot *-- SaveStore : owns
+ MainBoot *-- Input : owns
+ MainBoot *-- Renderer : owns
+ MainBoot *-- Garage : owns
+ MainBoot *-- Ui : owns
+ MainBoot *-- Connection : owns
+ MainBoot o-- Battle : active session
+ MainBoot --> GameLoop : supplies callbacks
+ GameLoop --> Input : samples
+ GameLoop --> Battle : fixed-step update
+ GameLoop --> Garage : menu update
+ GameLoop --> Renderer : render frame
+ Ui --> MainBoot : action callbacks
+ Garage --> CarCatalog : builds preview
+ Battle *-- Battlefield : scene
+ Battle *-- Effects : owns
+ Battle --> Renderer : renders scene/camera
+ Battle --> CarCatalog : vehicle/weapon data
+ Battle --> LevelCatalog : waves/monster data
+ MainBoot --> Economy : rewards and missions
+ Economy --> SaveStore : mutates save data
+ Connection --> Protocol : decoded by MainBoot
+ MainBoot --> Protocol : validates messages
+ MainBoot <--> AuthoritativeServer : WebSocket protocol
+ AuthoritativeServer ..> Protocol : shared message contract

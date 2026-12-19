@@ -21,6 +21,18 @@
       "name": "Images",
       "order": 60
     },
+    "models": {
+      "name": "Models",
+      "order": 70
+    },
+    "player-vehicles": {
+      "name": "玩家战车",
+      "order": 70
+    },
+    "reference": {
+      "name": "Reference",
+      "order": 80
+    },
     "ui-feedback": {
       "name": "界面与奖励音效",
       "order": 30
@@ -126,6 +138,48 @@
       "assetType": "image",
       "groupId": "images"
     },
+    "assets/models/abyss-neon.glb": {
+      "path": "/manus-storage/public/game/sha256/67da326c8ac604de09babe1e870f53fab5afdff430436e153d41dd7027b7fc02.glb",
+      "sha256": "sha256:67da326c8ac604de09babe1e870f53fab5afdff430436e153d41dd7027b7fc02",
+      "size": 4385080,
+      "assetType": "model",
+      "groupId": "player-vehicles"
+    },
+    "assets/models/aether-neon.glb": {
+      "path": "/manus-storage/public/game/sha256/6c12019d97e0b44fceb8b0fa93043723c605d8c98f7a15b809e7ccc4bfc01d55.glb",
+      "sha256": "sha256:6c12019d97e0b44fceb8b0fa93043723c605d8c98f7a15b809e7ccc4bfc01d55",
+      "size": 3740640,
+      "assetType": "model",
+      "groupId": "player-vehicles"
+    },
+    "assets/models/anvil-neon.glb": {
+      "path": "/manus-storage/public/game/sha256/9665dfdce85d5510a892889d88dea85935c085b2d810d45fed8bb6e33842130f.glb",
+      "sha256": "sha256:9665dfdce85d5510a892889d88dea85935c085b2d810d45fed8bb6e33842130f",
+      "size": 3912896,
+      "assetType": "model",
+      "groupId": "player-vehicles"
+    },
+    "assets/models/aurora-1-reference.glb": {
+      "path": "/manus-storage/public/game/sha256/a2002af73c145cced38c74839266bf320ad272ba61f26ef805925e29f2e9f776.glb",
+      "sha256": "sha256:a2002af73c145cced38c74839266bf320ad272ba61f26ef805925e29f2e9f776",
+      "size": 2326700,
+      "assetType": "model",
+      "groupId": "player-vehicles"
+    },
+    "assets/models/aurora-1-rework-reference.glb": {
+      "path": "/manus-storage/public/game/sha256/8bef849e1c35c31b296a85bbab4ae53937656397f11c7ced9b5ce0166110d170.glb",
+      "sha256": "sha256:8bef849e1c35c31b296a85bbab4ae53937656397f11c7ced9b5ce0166110d170",
+      "size": 4121680,
+      "assetType": "model",
+      "groupId": "player-vehicles"
+    },
+    "assets/models/blue-supercar-reference.glb": {
+      "path": "/manus-storage/public/game/sha256/dd18f6ebc7ad534a59b6f91d9039d8f0ae59a83819e7bb6301051ea4e3a75f6a.glb",
+      "sha256": "sha256:dd18f6ebc7ad534a59b6f91d9039d8f0ae59a83819e7bb6301051ea4e3a75f6a",
+      "size": 2973728,
+      "assetType": "model",
+      "groupId": "models"
+    },
     "assets/models/boss-mech.glb": {
       "path": "/manus-storage/public/game/sha256/ebc458d04be388914baa3a1d63bbc067bf41e0cbf4897c57d602ab5f7ac78c98.glb",
       "sha256": "sha256:ebc458d04be388914baa3a1d63bbc067bf41e0cbf4897c57d602ab5f7ac78c98",
@@ -133,12 +187,110 @@
       "assetType": "model",
       "groupId": "boss"
     },
+    "assets/models/crusher-king-rework-reference.glb": {
+      "path": "/manus-storage/public/game/sha256/142ac26287f83858a6a422dd58c73f6d92e72fa80692083b9aaf87d82f713395.glb",
+      "sha256": "sha256:142ac26287f83858a6a422dd58c73f6d92e72fa80692083b9aaf87d82f713395",
+      "size": 3348560,
+      "assetType": "model",
+      "groupId": "player-vehicles"
+    },
+    "assets/models/flame-reaper-rework-reference.glb": {
+      "path": "/manus-storage/public/game/sha256/1c69a671d2c53167602ae9d81c1dbb7e97c3aa36391d2fe434e7442b821722cb.glb",
+      "sha256": "sha256:1c69a671d2c53167602ae9d81c1dbb7e97c3aa36391d2fe434e7442b821722cb",
+      "size": 3684256,
+      "assetType": "model",
+      "groupId": "player-vehicles"
+    },
+    "assets/models/gale-neon.glb": {
+      "path": "/manus-storage/public/game/sha256/899be1484843eb337faeedbd7ad8c554d4c3d4de5163b69c491ec1ae7757560a.glb",
+      "sha256": "sha256:899be1484843eb337faeedbd7ad8c554d4c3d4de5163b69c491ec1ae7757560a",
+      "size": 3806184,
+      "assetType": "model",
+      "groupId": "player-vehicles"
+    },
+    "assets/models/laser-hunter-reference.glb": {
+      "path": "/manus-storage/public/game/sha256/c3ea164c721536eb4019d054faec39064912d5952e03d90f8d27730421caa59c.glb",
+      "sha256": "sha256:c3ea164c721536eb4019d054faec39064912d5952e03d90f8d27730421caa59c",
+      "size": 2495256,
+      "assetType": "model",
+      "groupId": "player-vehicles"
+    },
+    "assets/models/laser-hunter-rework-reference.glb": {
+      "path": "/manus-storage/public/game/sha256/37482e34857c840e58546dbf7af6f93a712936a9d7c389f1c66ba33d7063c85c.glb",
+      "sha256": "sha256:37482e34857c840e58546dbf7af6f93a712936a9d7c389f1c66ba33d7063c85c",
+      "size": 2462160,
+      "assetType": "model",
+      "groupId": "player-vehicles"
+    },
+    "assets/models/magma-neon.glb": {
+      "path": "/manus-storage/public/game/sha256/42f0fc0cfbc47ad3c5aab853de0ebbbd347cec933d70b5d15d305696dcc6fbba.glb",
+      "sha256": "sha256:42f0fc0cfbc47ad3c5aab853de0ebbbd347cec933d70b5d15d305696dcc6fbba",
+      "size": 3685744,
+      "assetType": "model",
+      "groupId": "player-vehicles"
+    },
+    "assets/models/phantom-offroad-reference.glb": {
+      "path": "/manus-storage/public/game/sha256/1164e267d650c4cf5b0dfc9adfb24c379bf4419b789e9152aff037ccdc208204.glb",
+      "sha256": "sha256:1164e267d650c4cf5b0dfc9adfb24c379bf4419b789e9152aff037ccdc208204",
+      "size": 2156008,
+      "assetType": "model",
+      "groupId": "player-vehicles"
+    },
+    "assets/models/purple-gold-reference.glb": {
+      "path": "/manus-storage/public/game/sha256/4cc8c57ceff7735f1ce74380bccc94bc4e1485500b3edaa24e796ea17470519e.glb",
+      "sha256": "sha256:4cc8c57ceff7735f1ce74380bccc94bc4e1485500b3edaa24e796ea17470519e",
+      "size": 3065556,
+      "assetType": "model",
+      "groupId": "models"
+    },
+    "assets/models/quantum-reaper-rework-reference.glb": {
+      "path": "/manus-storage/public/game/sha256/c7c1d832b4ab669e64c2c0a19f38cb37a61146391fd4c4205e5e762e8c4a5fc3.glb",
+      "sha256": "sha256:c7c1d832b4ab669e64c2c0a19f38cb37a61146391fd4c4205e5e762e8c4a5fc3",
+      "size": 2620520,
+      "assetType": "model",
+      "groupId": "player-vehicles"
+    },
+    "assets/models/scorpio-neon.glb": {
+      "path": "/manus-storage/public/game/sha256/28d000f547b27d9fb9052e64e110d83a93bcf503e2a5cc3f8fcdbb9448b0c621.glb",
+      "sha256": "sha256:28d000f547b27d9fb9052e64e110d83a93bcf503e2a5cc3f8fcdbb9448b0c621",
+      "size": 4290460,
+      "assetType": "model",
+      "groupId": "player-vehicles"
+    },
+    "assets/models/tesla-storm-rework-reference.glb": {
+      "path": "/manus-storage/public/game/sha256/fff96bff08ad0db42e7aad9ecfa023c4bc252e585eaff0efffddc4cbd37ff083.glb",
+      "sha256": "sha256:fff96bff08ad0db42e7aad9ecfa023c4bc252e585eaff0efffddc4cbd37ff083",
+      "size": 2767288,
+      "assetType": "model",
+      "groupId": "player-vehicles"
+    },
+    "assets/models/thunder-neon.glb": {
+      "path": "/manus-storage/public/game/sha256/a69514491e015a908de3a610d2390fdc1099d07ea3e5e9ac45f833a55a6f5847.glb",
+      "sha256": "sha256:a69514491e015a908de3a610d2390fdc1099d07ea3e5e9ac45f833a55a6f5847",
+      "size": 4637940,
+      "assetType": "model",
+      "groupId": "player-vehicles"
+    },
+    "assets/reference/blue-supercar-reference.png": {
+      "path": "/manus-storage/public/game/sha256/e83349ec5f0ec4c350d11d5d94700c36e5e1d7ae0860764b3297b6f66fbc4669.png",
+      "sha256": "sha256:e83349ec5f0ec4c350d11d5d94700c36e5e1d7ae0860764b3297b6f66fbc4669",
+      "size": 125178,
+      "assetType": "image",
+      "groupId": "reference"
+    },
     "assets/reference/boss-mech.png": {
       "path": "/manus-storage/public/game/sha256/223a5e0e8ca3b1d06957c6db01b1d66ace6c6234f9071bb43c9da87fe39aa2ae.png",
       "sha256": "sha256:223a5e0e8ca3b1d06957c6db01b1d66ace6c6234f9071bb43c9da87fe39aa2ae",
       "size": 5319599,
       "assetType": "image",
       "groupId": "boss"
+    },
+    "assets/reference/purple-gold-car-reference.png": {
+      "path": "/manus-storage/public/game/sha256/c37fbc0ec1667cf38dd32c88834e0424b785b2322dc7fb157848b6cf86c958b5.png",
+      "sha256": "sha256:c37fbc0ec1667cf38dd32c88834e0424b785b2322dc7fb157848b6cf86c958b5",
+      "size": 237489,
+      "assetType": "image",
+      "groupId": "reference"
     },
     "assets/share/favicon.png": {
       "path": "/manus-storage/public/game/sha256/b873abf6157d72f0398c68aa6744e7d68a3b230dc4279ee84d21b3854ef03728.png",

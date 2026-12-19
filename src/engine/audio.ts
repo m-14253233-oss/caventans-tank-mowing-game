@@ -185,8 +185,14 @@ export class Audio {
 
   setEngine(intensity: number): void {
     if (!this.engineSource) return
-    const value = Math.max(0, Math.min(1, intensity))
-    this.engineSource.playbackRate.setTargetAtTime(0.85 + value * 0.55, this.ctx.currentTime, 0.12)
+    const now = this.ctx.currentTime
+    if (!Number.isFinite(now)) return
+    // Input devices may briefly yield NaN/Infinity (for example during gamepad disconnect).
+    // Sanitize invalid samples before they reach Web Audio, which rejects non-finite values.
+    const value = Number.isFinite(intensity) ? Math.max(0, Math.min(1, intensity)) : 0
+    const rate = 0.85 + value * 0.55
+    if (!Number.isFinite(rate)) return
+    this.engineSource.playbackRate.setTargetAtTime(rate, now, 0.12)
   }
 
   stopEngine(): void {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { defaultSave, parseSave } from '../src/engine/save'
+import { defaultSave, parseSave, SaveStore, SAVE_KEY } from '../src/engine/save'
 import { addCoins, claimMission, missionProgress, MISSIONS, MONTHLY, PACKS, trackMission, vipMultiplier } from '../src/game/economy'
 
 const mission = MISSIONS[0]
@@ -32,6 +32,47 @@ describe('save', () => {
     expect(defaultSave().vipDailyAt).toBe(0)
     expect(parseSave(JSON.stringify({ version: 2, dailyGiftAt: 1234 }))).toMatchObject({ dailyGiftAt: 1234, vipDailyAt: 0 })
     expect(parseSave(JSON.stringify({ version: 2, vipDailyAt: 5678 })).vipDailyAt).toBe(5678)
+  })
+
+  it('persists leaderboard runs and selected language across SaveStore reloads', () => {
+    const values = new Map<string, string>()
+    const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value) } }
+    const first = new SaveStore(storage as unknown as Storage)
+    first.commit(d => { d.language = 'ja-JP'; d.records.unshift({ level: 'Neon City', kills: 42, coins: 560, bosses: 1, combo: 18, seconds: 91, victory: true, at: 1234 }) })
+    const restored = new SaveStore(storage as unknown as Storage)
+    expect(restored.data.language).toBe('ja-JP')
+    expect(restored.data.records[0]).toMatchObject({ kills: 42, coins: 560, victory: true })
+  })
+
+  it('round-trips VIP custom paint and general save state through local storage', () => {
+    const values = new Map<string, string>()
+    const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value) } }
+    const first = new SaveStore(storage as unknown as Storage)
+    const vipUntil = Date.now() + 86_400_000
+    const paint = { paint: '#ff22aa', rim: 'blade', roof: 'sensor', spoiler: 'wing', neon: '#66d9ff', decal: 'circuit' } as const
+    first.commit(data => {
+      data.owned.push('abyss')
+      data.selected = 'abyss'
+      data.coins = 9876
+      data.vip = true
+      data.vipUntil = vipUntil
+      data.language = 'ko-KR'
+      data.levelStars['neon-city'] = 3
+      data.custom.abyss = { ...paint }
+    })
+
+    const persisted = JSON.parse(values.get(SAVE_KEY)!)
+    expect(persisted.custom.abyss).toEqual(paint)
+    const restored = new SaveStore(storage as unknown as Storage)
+    expect(restored.data).toMatchObject({
+      owned: ['anvil', 'abyss'], selected: 'abyss', coins: 9876,
+      vip: true, vipUntil, language: 'ko-KR', levelStars: { 'neon-city': 3 },
+    })
+    expect(restored.data.custom.abyss).toEqual(paint)
+
+    persisted.custom.abyss.paint = 'url(javascript:alert(1))'
+    const sanitized = parseSave(JSON.stringify(persisted))
+    expect(sanitized.custom.abyss.paint).toBe('#361c78')
   })
 
   it('adds a VIP weekly pack timestamp without breaking older saves', () => {

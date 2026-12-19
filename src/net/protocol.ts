@@ -5,6 +5,7 @@
  */
 export const BUILD = 'neon-hunt-v1'
 export const MAX_MESSAGE_BYTES = 8192
+export const MULTIPLAYER_ARENA_RADIUS = 42
 
 export type Seat = 'p1' | 'p2' | 'p3' | 'p4'
 export type Role = Seat | 'spectator'
@@ -45,7 +46,8 @@ export type Message = Welcome | RoomState | Pose | Monsters | GameEvent | Pong |
 export const SEATS: readonly Seat[] = ['p1', 'p2', 'p3', 'p4']
 const TYPES: readonly string[] = ['welcome', 'room', 'pose', 'monsters', 'event', 'pong', 'error']
 const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-const POSITION_LIMIT = 100
+const ARENA_RADIUS = MULTIPLAYER_ARENA_RADIUS
+const POSITION_LIMIT = ARENA_RADIUS
 const SPEED_LIMIT = 100
 const MAX_LATENCY_MS = 1000
 const KINDS: readonly string[] = ['helmet-mushroom', 'worker-purple', 'yellow-dudu', 'blue-spiral', 'red-spike', 'micro-overlord']
@@ -112,9 +114,9 @@ export function decode(text: string, room: string, lastRoomSeq: number, lastMons
     if (!(isSeat(raw.role) || raw.role === 'spectator') || typeof raw.resume_token !== 'string') return null
     if (raw.resume_token.length > 128) return null
     const rules = raw.rules
-    if (!isObject(rules) || !within(rules.arena, 100) || !isUint(rules.max_hp) || !isUint(rules.wave_total) || typeof rules.level !== 'string') return null
+    if (!isObject(rules) || rules.arena !== ARENA_RADIUS || !isUint(rules.max_hp) || !isUint(rules.wave_total) || typeof rules.level !== 'string') return null
     const spawn = raw.spawn
-    if (!isObject(spawn) || !SEATS.every(seat => isObject(spawn[seat]) && within(spawn[seat].x, 100) && within(spawn[seat].z, 100))) return null
+    if (!isObject(spawn) || !SEATS.every(seat => isObject(spawn[seat]) && within(spawn[seat].x, ARENA_RADIUS) && within(spawn[seat].z, ARENA_RADIUS))) return null
     return raw as Welcome
   }
   if (raw.type === 'pose') {

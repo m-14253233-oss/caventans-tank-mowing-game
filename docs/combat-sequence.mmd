@@ -1,0 +1,36 @@
+sequenceDiagram
+ autonumber
+ participant Browser as 浏览器 RAF
+ participant Sim as GameLoop
+ participant Main as main.ts
+ participant Input as Input
+ participant Battle as Battle
+ participant Renderer as Renderer
+ participant UI as Ui
+ participant Save as SaveStore
+ Browser->>Sim: requestAnimationFrame(now)
+ Sim->>Sim: 累加帧时间并拆分固定步长
+ loop 每个固定模拟步
+  Sim->>Main: step(dt)
+  Main->>Input: update()
+  Main->>Battle: setInput(move,fire,aim,dash,skill)
+  Main->>Battle: step(dt)
+  Battle->>Battle: 更新车辆、怪物、波次、弹道和拾取物
+  opt 击中或击杀
+   Battle->>Battle: 碰撞判定并更新敌人状态
+   Battle-->>Main: BattleHooks.onCoins / onKill
+   Main->>Save: commit(奖励、统计、任务)
+   Save->>Save: 写入 neon_hunt.save.v2
+   Main->>UI: refreshCoins() / refresh()
+  end
+  opt 对局结束
+   Battle-->>Main: BattleHooks.onEnd(result)
+   Main->>Save: commit(战绩、星级、进度)
+   Main->>UI: showResults(result)
+  end
+ end
+ Sim->>Main: render(alpha, frameSeconds)
+ Main->>Battle: render(frameSeconds)
+ Battle->>Renderer: render(scene,camera)
+ Renderer->>Renderer: WebGL draw / optional Bloom composer
+ Main->>UI: updateHud(view)

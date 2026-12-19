@@ -24,6 +24,8 @@ export type Stats = {
   bestCombo: number
 }
 export type Missions = { date: string; progress: Record<string, number>; claimed: string[] }
+export type Language = 'zh-CN' | 'en-US' | 'ja-JP' | 'ko-KR'
+export type GameRecord = { level: string; kills: number; coins: number; bosses: number; combo: number; seconds: number; victory: boolean; at: number }
 
 export type SaveData = {
   version: 2
@@ -35,6 +37,7 @@ export type SaveData = {
   vip: boolean
   vipUntil: number
   levelStars: Record<string, number>
+  levelUnlocks: string[]
   levelBest: Record<string, number>
   missions: Missions
   stats: Stats
@@ -49,6 +52,8 @@ export type SaveData = {
   reducedMotion: boolean
   touchVibration: boolean
   touchSfx: boolean
+  language: Language
+  records: GameRecord[]
 }
 
 export const SAVE_KEY = 'neon_hunt.save.v2'
@@ -84,6 +89,7 @@ export function defaultSave(now = Date.now()): SaveData {
     vip: false,
     vipUntil: 0,
     levelStars: {},
+    levelUnlocks: ['neon-city'],
     levelBest: {},
     missions: { date: todayKey(now), progress: {}, claimed: [] },
     stats: { kills: 0, bosses: 0, battles: 0, onlineBattles: 0, coinsEarned: 0, upgrades: 0, bestCombo: 0 },
@@ -98,6 +104,8 @@ export function defaultSave(now = Date.now()): SaveData {
     reducedMotion: false,
     touchVibration: true,
     touchSfx: true,
+    language: 'zh-CN',
+    records: [],
   }
 }
 
@@ -180,6 +188,7 @@ export function parseSave(raw: string | null, now = Date.now()): SaveData {
     vip: data.vip === true || vipUntil > now,
     vipUntil,
     levelStars,
+    levelUnlocks: Array.isArray(data.levelUnlocks) ? [...new Set(['neon-city', ...data.levelUnlocks.filter((id): id is string => typeof id === 'string')])].slice(0, 64) : ['neon-city'],
     levelBest,
     missions: {
       date: fresh ? missionDate : todayKey(now),
@@ -206,6 +215,8 @@ export function parseSave(raw: string | null, now = Date.now()): SaveData {
     reducedMotion: data.reducedMotion === true,
     touchVibration: data.touchVibration === undefined ? base.touchVibration : data.touchVibration === true,
     touchSfx: data.touchSfx === undefined ? base.touchSfx : data.touchSfx === true,
+    language: ['zh-CN', 'en-US', 'ja-JP', 'ko-KR'].includes(data.language as string) ? data.language as Language : base.language,
+    records: Array.isArray(data.records) ? data.records.filter((r): r is GameRecord => !!r && typeof r === 'object' && typeof (r as GameRecord).level === 'string').slice(0, 50) : [],
   }
 }
 

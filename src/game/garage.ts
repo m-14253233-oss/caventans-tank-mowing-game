@@ -15,6 +15,7 @@ export class Garage {
   private targetYaw = 0
   private targetPitch = 0
   private autoSpin = true
+  private cameraRadius = 8.6
   private readonly rings: THREE.Mesh[] = []
   private readonly dust: THREE.Points
 
@@ -149,6 +150,13 @@ export class Garage {
     this.targetPitch = THREE.MathUtils.clamp(this.targetPitch + dy * 0.004, -0.35, 0.35)
   }
 
+  /** delta > 0 拉远，delta < 0 拉近；范围限制避免穿过模型或退得过远。 */
+  zoom(delta: number): void {
+    if (!Number.isFinite(delta) || delta === 0) return
+    this.autoSpin = false
+    this.cameraRadius = THREE.MathUtils.clamp(this.cameraRadius * Math.exp(delta * 0.0012), 5.2, 14)
+  }
+
   setAutoSpin(on: boolean): void {
     this.autoSpin = on
   }
@@ -162,8 +170,9 @@ export class Garage {
     if (this.autoSpin) this.targetYaw += dt * 0.16
     this.orbitYaw += (this.targetYaw - this.orbitYaw) * Math.min(1, dt * 6)
     this.orbitPitch += (this.targetPitch - this.orbitPitch) * Math.min(1, dt * 6)
-    const radius = 8.6
-    this.camera.position.set(Math.sin(this.orbitYaw) * radius, 3.1 + this.orbitPitch * 4 + Math.sin(this.time * 0.4) * 0.12, Math.cos(this.orbitYaw) * radius)
+    const radius = this.cameraRadius
+    const zoomScale = radius / 8.6
+    this.camera.position.set(Math.sin(this.orbitYaw) * radius, (3.1 + this.orbitPitch * 4 + Math.sin(this.time * 0.4) * 0.12) * zoomScale, Math.cos(this.orbitYaw) * radius)
     this.camera.lookAt(0, 1.1, 0)
     this.platform.rotation.y = this.time * 0.1
     this.rings.forEach((ring, i) => {

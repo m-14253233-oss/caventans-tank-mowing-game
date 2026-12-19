@@ -6,7 +6,7 @@ import { GameLoop } from './engine/loop'
 import { Renderer, suggestQuality } from './engine/renderer'
 import { SaveStore, defaultCustomization, todayKey, type SaveData } from './engine/save'
 import { Battle, type OnlineEvent, type OnlinePlayer } from './game/battle'
-import { carById, upgradeCost, upgradesFor } from './game/cars'
+import { carAbility, carById, registerCarModel, upgradeCost, upgradesFor } from './game/cars'
 import { addCoins, AD_REWARD, claimMission, isVip, MONTHLY, trackMission, vipMultiplier, type Pack } from './game/economy'
 import { Garage } from './game/garage'
 import { levelById } from './game/levels'
@@ -30,6 +30,31 @@ async function boot(): Promise<void> {
   const garage = new Garage(renderer.shadowMapSize)
   renderer.environment(garage.scene)
   garage.setCar(carById(save.data.selected), save.data.custom[save.data.selected] ?? defaultCustomization(carById(save.data.selected).paint))
+  // Load user-reference vehicle GLBs in the background; gameplay weapons and VFX remain separate.
+  void import('three/examples/jsm/loaders/GLTFLoader.js').then(async ({ GLTFLoader }) => {
+    const loader = new GLTFLoader()
+    const models = await Promise.all([
+      loader.loadAsync('/manus-storage/public/game/sha256/8bef849e1c35c31b296a85bbab4ae53937656397f11c7ced9b5ce0166110d170.glb').then(g => ['aurora-1', g.scene] as const),
+      loader.loadAsync('/manus-storage/public/game/sha256/142ac26287f83858a6a422dd58c73f6d92e72fa80692083b9aaf87d82f713395.glb').then(g => ['crusher-king', g.scene] as const),
+      loader.loadAsync('/manus-storage/public/game/sha256/37482e34857c840e58546dbf7af6f93a712936a9d7c389f1c66ba33d7063c85c.glb').then(g => ['laser-hunter', g.scene] as const),
+      loader.loadAsync('/manus-storage/public/game/sha256/1c69a671d2c53167602ae9d81c1dbb7e97c3aa36391d2fe434e7442b821722cb.glb').then(g => ['flame-reaper', g.scene] as const),
+      loader.loadAsync('/manus-storage/public/game/sha256/fff96bff08ad0db42e7aad9ecfa023c4bc252e585eaff0efffddc4cbd37ff083.glb').then(g => ['tesla-storm', g.scene] as const),
+      loader.loadAsync('/manus-storage/public/game/sha256/c7c1d832b4ab669e64c2c0a19f38cb37a61146391fd4c4205e5e762e8c4a5fc3.glb').then(g => ['quantum-reaper', g.scene] as const),
+      loader.loadAsync('/manus-storage/public/game/sha256/1164e267d650c4cf5b0dfc9adfb24c379bf4419b789e9152aff037ccdc208204.glb').then(g => ['phantom', g.scene] as const),
+      loader.loadAsync('/manus-storage/public/game/sha256/899be1484843eb337faeedbd7ad8c554d4c3d4de5163b69c491ec1ae7757560a.glb').then(g => ['gale', g.scene] as const),
+      loader.loadAsync('/manus-storage/public/game/sha256/9665dfdce85d5510a892889d88dea85935c085b2d810d45fed8bb6e33842130f.glb').then(g => ['anvil', g.scene] as const),
+      loader.loadAsync('/manus-storage/public/game/sha256/28d000f547b27d9fb9052e64e110d83a93bcf503e2a5cc3f8fcdbb9448b0c621.glb').then(g => ['scorpio', g.scene] as const),
+      loader.loadAsync('/manus-storage/public/game/sha256/a69514491e015a908de3a610d2390fdc1099d07ea3e5e9ac45f833a55a6f5847.glb').then(g => ['thunder', g.scene] as const),
+      loader.loadAsync('/manus-storage/public/game/sha256/42f0fc0cfbc47ad3c5aab853de0ebbbd347cec933d70b5d15d305696dcc6fbba.glb').then(g => ['magma', g.scene] as const),
+      loader.loadAsync('/manus-storage/public/game/sha256/6c12019d97e0b44fceb8b0fa93043723c605d8c98f7a15b809e7ccc4bfc01d55.glb').then(g => ['aether', g.scene] as const),
+      loader.loadAsync('/manus-storage/public/game/sha256/67da326c8ac604de09babe1e870f53fab5afdff430436e153d41dd7027b7fc02.glb').then(g => ['abyss', g.scene] as const),
+    ])
+    for (const [id, model] of models) registerCarModel(id, model)
+    const selected = save.data.selected
+    if (selected === 'aurora-1' || selected === 'crusher-king' || selected === 'laser-hunter' || selected === 'flame-reaper' || selected === 'tesla-storm' || selected === 'quantum-reaper' || selected === 'phantom' || selected === 'gale' || selected === 'anvil' || selected === 'scorpio' || selected === 'thunder' || selected === 'magma' || selected === 'aether' || selected === 'abyss') {
+      garage.setCar(carById(selected), save.data.custom[selected] ?? defaultCustomization(carById(selected).paint))
+    }
+  }).catch(error => console.warn('参考战车模型加载失败，将使用备用模型', error))
 
   let mode: 'menu' | 'battle' = 'menu'
   let battle: Battle | null = null
@@ -68,6 +93,7 @@ async function boot(): Promise<void> {
   const ui = new Ui(save, audio, {
     go: (screen: Screen) => go(screen),
     startLevel: id => startLevel(id),
+    unlockLevel: id => unlockLevel(id),
     selectCar: id => {
       ui.viewId = id
       garage.setCar(carById(id), save.data.custom[id] ?? defaultCustomization(carById(id).paint))
@@ -133,6 +159,71 @@ async function boot(): Promise<void> {
       connection.send(JSON.stringify({ type: 'name', name }))
     },
   })
+  const previewStage = document.querySelector<HTMLElement>('#ui .garage-stage')!
+  const previewPointers = new Map<number, { x: number; y: number }>()
+  const previewSpinButton = previewStage.querySelector<HTMLButtonElement>('[data-preview-action="spin"]')!
+  let pinchDistance = 0
+  const setPreviewSpin = (enabled: boolean) => {
+    garage.setAutoSpin(enabled)
+    previewSpinButton.setAttribute('aria-pressed', String(enabled))
+    previewSpinButton.setAttribute('aria-label', ui.translateText('自动旋转'))
+  }
+  previewStage.addEventListener('click', event => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-preview-action]')
+    if (!button) return
+    const action = button.dataset.previewAction
+    if (action === 'spin') setPreviewSpin(previewSpinButton.getAttribute('aria-pressed') !== 'true')
+    else {
+      garage.zoom(action === 'zoom-in' ? -185 : 185)
+      setPreviewSpin(false)
+    }
+  })
+  previewStage.addEventListener('pointerdown', event => {
+    if ((event.target as HTMLElement).closest('.preview-controls')) return
+    if (!previewStage.closest('.screen-garage')?.classList.contains('is-active')) return
+    if (event.pointerType === 'mouse' && event.button !== 0) return
+    event.preventDefault()
+    previewStage.setPointerCapture(event.pointerId)
+    previewPointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+    if (previewPointers.size >= 2) {
+      const points = [...previewPointers.values()]
+      pinchDistance = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y)
+    }
+  })
+  previewStage.addEventListener('pointermove', event => {
+    const previous = previewPointers.get(event.pointerId)
+    if (!previous) return
+    const point = { x: event.clientX, y: event.clientY }
+    previewPointers.set(event.pointerId, point)
+    if (previewPointers.size >= 2) {
+      const points = [...previewPointers.values()]
+      const nextDistance = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y)
+      if (pinchDistance > 0) {
+        garage.zoom(pinchDistance - nextDistance)
+        setPreviewSpin(false)
+      }
+      pinchDistance = nextDistance
+    } else {
+      const dx = point.x - previous.x
+      const dy = point.y - previous.y
+      if (dx || dy) {
+        garage.orbit(dx, dy)
+        setPreviewSpin(false)
+      }
+    }
+  })
+  const endPreviewPointer = (event: PointerEvent) => {
+    previewPointers.delete(event.pointerId)
+    if (previewPointers.size < 2) pinchDistance = 0
+  }
+  previewStage.addEventListener('pointerup', endPreviewPointer)
+  previewStage.addEventListener('pointercancel', endPreviewPointer)
+  previewStage.addEventListener('wheel', event => {
+    if (!previewStage.closest('.screen-garage')?.classList.contains('is-active')) return
+    event.preventDefault()
+    garage.zoom(event.deltaY)
+    setPreviewSpin(false)
+  }, { passive: false })
   applySettings(save.data)
 
   // ─── 连接 ───────────────────────────────────────────────────────────────
@@ -292,6 +383,8 @@ async function boot(): Promise<void> {
     const stars = !online && result.victory ? 1 + (battle.playerHp / battle.maxHp > 0.5 ? 1 : 0) + (result.seconds < 240 ? 1 : 0) : 0
     save.commit(d => {
       d.stats.bestCombo = Math.max(d.stats.bestCombo, result.combo)
+      d.records.unshift({ level: levelById(currentLevel).name, kills: result.kills, coins: result.coins, bosses: result.bossKills, combo: result.combo, seconds: result.seconds, victory: result.victory, at: Date.now() })
+      d.records = d.records.slice(0, 50)
       if (online) {
         d.stats.onlineBattles += 1
         trackMission(d, 'online')
@@ -311,6 +404,15 @@ async function boot(): Promise<void> {
       combo: result.combo, seconds: result.seconds, stars, levelName: levelById(currentLevel).name, online,
     })
     if (result.victory) audio.play('win')
+  }
+
+  function unlockLevel(id: string): void {
+    const level = levelById(id)
+    if (save.data.levelUnlocks.includes(id)) { startLevel(id); return }
+    if (save.data.coins < level.unlockCost) { ui.toast(`解锁需要 ${level.unlockCost} 金币`, 'bad'); return }
+    save.commit(d => { d.coins -= level.unlockCost; d.levelUnlocks.push(id) })
+    ui.toast(`已解锁「${level.name}」`, 'good')
+    ui.refresh()
   }
 
   function startLevel(id: string): void {
@@ -524,6 +626,9 @@ async function boot(): Promise<void> {
 
   const loop = new GameLoop({
     step: dt => {
+      // Sample touch/keyboard state before the simulation consumes it. The render callback
+      // can happen after a short tap has already ended on high-refresh touch devices.
+      input.update()
       if (mode === 'battle' && battle && !paused) {
         const aim = input.method === 'touch' ? null : screenAim()
         battle.setInput({
@@ -584,7 +689,7 @@ async function boot(): Promise<void> {
       hp: battle.playerHp, maxHp: battle.maxHp, shield: battle.shieldActive, coins: battle.runCoins,
       kills: battle.runKills, combo: battle.comboCount, wave: battle.waveNumber,
       waveTotal: levelById(currentLevel).waves.length, levelName: levelById(currentLevel).name,
-      online: onlineBattle, skill: def.skill === 'shield' ? '护盾' : def.skill === 'overdrive' ? '过载' : def.skill === 'emp' ? '电磁脉冲' : '维修',
+      online: onlineBattle, skill: ui.translateText(carAbility(def).name),
       skillCooldown: battle.skillCooldownLeft, dashCooldown: battle.dashCooldownLeft, boss: battle.bossStatus,
       players: onlineBattle ? onlinePlayers : [], seat: role,
     }

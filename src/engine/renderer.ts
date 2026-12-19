@@ -39,7 +39,9 @@ export class Renderer {
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: this.preset.antialias, powerPreference: 'high-performance' })
     this.gl.outputColorSpace = THREE.SRGBColorSpace
     this.gl.toneMapping = THREE.ACESFilmicToneMapping
-    this.gl.toneMappingExposure = 1
+    // Slightly restrained exposure preserves paint, metal and headlamp detail
+    // instead of washing the whole scene in neon highlights.
+    this.gl.toneMappingExposure = 0.88
     this.gl.shadowMap.type = THREE.PCFSoftShadowMap
     this.applyQuality(quality)
     window.addEventListener('resize', () => this.resize())
@@ -57,7 +59,7 @@ export class Renderer {
       pmrem.dispose()
     }
     scene.environment = this.env
-    scene.environmentIntensity = 0.6
+    scene.environmentIntensity = 0.9
   }
 
   applyQuality(quality: Quality): void {
