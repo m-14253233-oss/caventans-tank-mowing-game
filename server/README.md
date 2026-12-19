@@ -14,12 +14,31 @@ pnpm test               # 协议与裁判测试（在随机端口启动独立进
 返回 `{"ok":true,"marker":"neon-hunt-v1",...}`，可用于探活。客户端只接受带 `/ws` 路径的
 `wss://` 地址，开发环境允许 `ws://`。
 
+## Railway
+
+仓库根目录的 `railway.json` 已配置启动命令和 `/healthz` 健康检查。服务监听固定为
+`0.0.0.0`，并使用 Railway 注入的 `PORT`：
+
+```bash
+npm --prefix server install --omit=dev
+npm --prefix server start
+```
+
+在 Railway 中设置：
+
+| 变量 | 值 |
+| --- | --- |
+| `ALLOWED_ORIGINS` | `https://m-14253233-oss.github.io`（如有自定义 GitHub Pages 域名再追加） |
+
+部署后在 GitHub 仓库设置中添加 Actions/Pages 变量
+`GAME_MULTIPLAYER_SIGNALING_URL=wss://<railway-domain>/ws`，再重新部署 Pages。不要提交真实密钥：
+该配置只包含公开域名。
+
 ## 环境变量
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
 | `PORT` | `8787` | 监听端口，`0` 表示随机端口 |
-| `HOST` | `0.0.0.0` | 监听地址 |
 | `ALLOWED_ORIGINS` | 空 | 逗号分隔的允许来源（如 `https://game.example.com`）；同源请求始终允许 |
 | `STATIC_ROOT` | `../dist` | 静态文件目录，构建产物 `dist/` 可直接由本服务托管 |
 
